@@ -26,6 +26,19 @@ function createProjects({ sdk, fs, state, Layout }) {
     return paths.joinPath(base, "Scratch Chat Projects");
   }
 
+  // The built-in default parent is created on demand: the dialog cannot enable its confirm while
+  // the parent is missing, and asking the user to create %LOCALAPPDATA%\Scratch Chat Projects by
+  // hand would defeat "one click". A location the user picked is never created here.
+  async function ensureDefaultParent(location) {
+    if (await fs.exists(location)) return true;
+    const base = await fs.localAppData();
+    if (!base) return false;
+    if (!paths.samePath(location, paths.joinPath(base, "Scratch Chat Projects"))) return false;
+    const made = await fs.mkdirs(location);
+    if (made && made.ok) return true;
+    return fs.exists(location);
+  }
+
   // Pure validation plus the two existence facts the dialog needs: parent present, folder free.
   // A folder that already exists is not an error; the caller decides.
   async function checkTarget(input) {
@@ -39,7 +52,9 @@ function createProjects({ sdk, fs, state, Layout }) {
 
     const directory = paths.joinPath(location.value, name.value);
 
-    if (!(await fs.exists(location.value))) return fail("path.notWritable", location.value);
+    if (!(await ensureDefaultParent(location.value))) {
+      return fail("path.notWritable", location.value);
+    }
     const exists = await fs.exists(directory);
 
     return ok({ directory, exists });
