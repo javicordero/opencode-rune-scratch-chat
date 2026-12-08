@@ -1,0 +1,16 @@
+#:schema ../opencode-rune/plugins/plugin.schema.json
+id = "scratch-chat"
+name = "Scratch Chat"
+version = "0.1.0"
+contract = "1.15"
+description = "One click to a private scratch conversation: a folder of its own under a single Scratch Chats project, and one click to promote it into a real project"
+entry = "init.js"
+license = "MIT"
+
+[[stores]]
+name = "settings"
+scope = "global"
+
+[[stores]]
+name = "bookkeeping"
+scope = "global"
