@@ -100,6 +100,19 @@ Dialogs are not listed there; open them in a windowed run to see them. Never poi
 `RUNE_DIRS_ROOT` run at a scratch directory: a release build starts no sidecar and talks to your own
 server.
 
+## Screenshots
+
+Start New Project: name, an existing parent folder and the Git switch.
+
+![Start New Project dialog](docs/screenshots/02-start-project.png)
+
+The same dialog when the chosen parent is rejected.
+
+![Start New Project rejection state](docs/screenshots/03-start-project-error.png)
+
+The Scratch Chats sidebar section is not captured: the harness can drive neither the palette nor the
+sidebar.
+
 ## License
 
 MIT, see `LICENSE`. Not published anywhere; this repository has no remote.
