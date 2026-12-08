@@ -20,7 +20,9 @@ First version in the repository. Not published; the project has no remote.
   `git init`, rollback of the new folder when the init fails. The default parent
   (`%LOCALAPPDATA%\Scratch Chat Projects`) is created when it is missing; when it cannot be, the
   dialog still reports `path.notWritable`.
-- Convert to Project: copy, `git init`, one session move; the source folder is kept.
+- Convert to Project: copy, `git init`, one session move (`{directory}` payload, as the server's
+  `session.move` expects); the source folder is kept. An existing target is reported as
+  `target.exists`, and copy or move failures show at dialog level without painting the name field.
 - Adopt: moves a session born in the root into a subfolder of its own, keeping its id and history.
 - Settings page: root path with Reveal and Change, Git default for new projects, show-row-actions
   switch, current shortcut.

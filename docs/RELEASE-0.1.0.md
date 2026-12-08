@@ -29,7 +29,8 @@ asks again. Restart Rune if it was already running.
 - **Ctrl+Alt+N** (sidebar `+` or palette) creates a folder under the root and opens a draft.
 - **Start New Project**: name, parent folder, Git switch. The default parent
   (`%LOCALAPPDATA%\Scratch Chat Projects`) is created when missing; a location you pick is not.
-- **Convert to Project**: copies a chat to its own folder, runs `git init`, moves the session.
+- **Convert to Project**: copies a chat, runs `git init` and moves the session with the flat
+  `{directory}` payload the server expects; an existing target stays untouched (`target.exists`).
 - **Adopt**: a session born in the root gets its own subfolder, keeping id and history.
 - **Settings**: root path (Show, Change), Git default, row-actions switch, shortcut.
 
@@ -48,12 +49,11 @@ The full list is in [LIMITATIONS.md](LIMITATIONS.md). In short:
 
 ## Verification status
 
-- 36 pure Node tests (`node --test test/*.test.js`): 36 pass, 0 fail.
+- 41 pure Node tests (`node --test test/*.test.js`): 41 pass, 0 fail.
 - 15/15 headless checks (`scripts/validate.ps1` Phase A: index, four commands, three slots), also
   run against the extracted `dist` archive.
 - 33/33 checks against an isolated server (`scripts/validate.ps1 -WithServer`), on a private port
   and database under the temp folder.
 
 No windowed evidence for **Convert** or the sidebar section: the harness drives neither the palette
-nor the sidebar rows; only headless registration and the HTTP contract were checked. Manual test
-pending by maintainer: Convert to Project, Adopt and Delete (UI surfaces the harness cannot drive).
+nor the sidebar rows. Manual test pending by maintainer: Convert to Project, Adopt and Delete.
