@@ -201,13 +201,14 @@ happens to offer. The symbols the plugin needs:
 | `Sessions.List(options?)` | 1.14 | `types/opencode.d.ts:9785` |
 | `Workspace.PickDirectoryAsync` | 1.14 | `types/opencode.d.ts:10299` |
 | `Dialog.ConfirmAsync` | 1.14 | `types/opencode.d.ts:9969` |
-| `App.PluginDataDir` | 1.15 | `types/opencode.d.ts:10190` |
 | `Tabs.Open(spec)` | 1.14 | `types/opencode.d.ts:9998` |
 | `ui.settingsRow`, `ui.settingsList`, `ui.keybind`, `ui.listbox`, `ui.option`, `ui.button`, `ui.field`, `ui.switch` | none or 1.12 | `types/opencode.d.ts:11444-11493` |
 | `Layout.OpenDraft`, `System.Reveal`, `Popover.Open`, `Toast.Info`/`Error`, `Commands.Keybind` | none | `types/opencode.d.ts:10077, 10230, 9943, 9933, 10117` |
 
-The slots set the floor: `sidebar.header`, which the plugin needs for its one-click button, is 1.15
-(ARCH §6 item 8), which is why `plugin.toml` declares `contract = "1.15"` and not lower.
+`App.PluginDataDir` (1.15, `types/opencode.d.ts:10190`) exists but is unused: the plugin resolves
+`%LOCALAPPDATA%` itself. The slots set the floor: `sidebar.header`, which the plugin needs for its
+one-click button, is 1.15 (ARCH §6 item 8), which is why `plugin.toml` declares `contract = "1.15"` and
+not lower.
 
 **Caveat.** The table above is a manual audit. `test/contract.test.js` checks that every service name
 and every `ui.*` node exists in the declarations; it does not check `@since`, so a future edit could
@@ -245,8 +246,8 @@ which is why most deletes simply work.
 **Evidence.** `Layout.OpenDraft(spec)` opens "a new session's draft in a folder on a listed server,
 with a prompt typed in" (`types/opencode.d.ts:10077`), and `DraftSpec` is described as "a new session's
 draft, opened with `Layout.OpenDraft`" (`types/opencode.d.ts:6561`). The desktop database keeps draft
-state (`draft_rev (key, rev)`, `outbox`, `session_preview`) [schema], and the server has no session row
-until the draft is sent [schema: `session.directory` is only written when a session exists].
+state of its own (`draft_rev (key, rev)`, `outbox`, `session_preview`) [schema], separate from the
+server's `session` table, and `OpenDraft` hands the host a draft, not a session [source].
 
 **Consequence in code.** `newScratchChat` creates the folder, calls `OpenDraft` and returns
 `{directory, sessionId: null}`; no session and no dialog. Because the sidebar section is built from

@@ -1,7 +1,8 @@
 # Installing Scratch Chat
 
 Three routes, in order of risk: a dev loop that installs nothing, a per-user install, and an
-uninstall. All of them are per user; none needs administrator rights.
+uninstall. All of them are per user; none needs administrator rights. The scripts are plain Windows
+PowerShell and run on 5.1 as well as on PowerShell 7.
 
 ## 1. Dev loop: no install, no trust prompt
 
@@ -55,7 +56,8 @@ powershell -NoProfile -File scripts\install.ps1 -Source . -Data "$env:TEMP\rune-
 
 The script checks that `plugin.toml` and `init.js` exist in the source before it copies anything, and
 exits with status 1 and a message when they do not, or when the destination exists and `-Force` is
-absent. It is idempotent with `-Force`.
+absent. It is idempotent with `-Force`. Run it with `-File` as above: a script that is dot-sourced
+inside a block cannot pass its exit code back to the caller, so the message is all you would see.
 
 ### The trust prompt
 

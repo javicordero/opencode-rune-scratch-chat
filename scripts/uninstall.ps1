@@ -29,6 +29,14 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# A relative -Data resolves against the caller's location, not the process working directory.
+function Resolve-TargetPath([string]$Path) {
+    if ([System.IO.Path]::IsPathRooted($Path)) {
+        return [System.IO.Path]::GetFullPath($Path)
+    }
+    return [System.IO.Path]::GetFullPath((Join-Path $PWD.Path $Path))
+}
+
 if ([string]::IsNullOrWhiteSpace($Data)) {
     if ([string]::IsNullOrWhiteSpace($env:APPDATA)) {
         Write-Host "error: APPDATA is not set; pass -Data <path>."
@@ -37,7 +45,7 @@ if ([string]::IsNullOrWhiteSpace($Data)) {
     $Data = Join-Path $env:APPDATA "rune-opencode"
 }
 
-$dataRoot = [System.IO.Path]::GetFullPath($Data)
+$dataRoot = Resolve-TargetPath $Data
 $pluginsDir = Join-Path $dataRoot "plugins"
 $pluginDir = Join-Path $pluginsDir "scratch-chat"
 $dataDir = Join-Path (Join-Path $dataRoot "plugin-data") "scratch-chat"

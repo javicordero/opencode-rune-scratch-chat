@@ -28,6 +28,14 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Relative paths resolve against the caller's location, not against the process working directory.
+function Resolve-TargetPath([string]$Path) {
+    if ([System.IO.Path]::IsPathRooted($Path)) {
+        return [System.IO.Path]::GetFullPath($Path)
+    }
+    return [System.IO.Path]::GetFullPath((Join-Path $PWD.Path $Path))
+}
+
 if ([string]::IsNullOrWhiteSpace($Source)) {
     $Source = Split-Path -Parent $PSScriptRoot
 }
@@ -39,8 +47,8 @@ if ([string]::IsNullOrWhiteSpace($Data)) {
     $Data = Join-Path $env:APPDATA "rune-opencode"
 }
 
-$sourceRoot = [System.IO.Path]::GetFullPath($Source)
-$dataRoot = [System.IO.Path]::GetFullPath($Data)
+$sourceRoot = Resolve-TargetPath $Source
+$dataRoot = Resolve-TargetPath $Data
 
 $manifestPath = Join-Path $sourceRoot "plugin.toml"
 $entryPath = Join-Path $sourceRoot "init.js"
