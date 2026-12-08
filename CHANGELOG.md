@@ -17,7 +17,9 @@ First version in the repository. Not published; the project has no remote.
 - Scratch Chats sidebar section: rows for the sessions inside the root, with open, reveal, convert,
   adopt and delete.
 - Start New Project: name, location and Git switch; one folder under an existing parent, optional
-  `git init`, rollback of the new folder when the init fails.
+  `git init`, rollback of the new folder when the init fails. The default parent
+  (`%LOCALAPPDATA%\Scratch Chat Projects`) is created when it is missing; when it cannot be, the
+  dialog still reports `path.notWritable`.
 - Convert to Project: copy, `git init`, one session move; the source folder is kept.
 - Adopt: moves a session born in the root into a subfolder of its own, keeping its id and history.
 - Settings page: root path with Reveal and Change, Git default for new projects, show-row-actions
