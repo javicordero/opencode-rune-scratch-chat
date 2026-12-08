@@ -68,6 +68,7 @@
   "errors.name.reservedWord": "El sistema reserva ese nombre.",
   "errors.name.trailingDotSpace": "Un nombre no puede terminar en punto o espacio.",
   "errors.name.exists": "Esa carpeta ya existe. Elige otro nombre.",
+  "errors.target.exists": "Esa carpeta ya existe. Convertir no la sobrescribe: elige otro nombre.",
   "errors.path.empty": "Elige una carpeta.",
   "errors.path.notAbsolute": "Escribe una ruta completa.",
   "errors.path.exists": "Esa ruta ya existe.",

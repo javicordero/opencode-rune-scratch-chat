@@ -191,11 +191,12 @@ function createSdk(Server) {
         return ok(Array.isArray(body) ? body : []);
     }
 
-    // `POST /api/session/{id}/move {location: {directory}}` -> 204, keeping the id and the
-    // history. A 400 `InvalidRequestError` "Directory does not exist: <dir>" means the folder
-    // was not there (`packages/server/src/handlers/session.ts`).
+    // `POST /api/session/{id}/move {directory}` -> 204, keeping the id and the history. The move
+    // payload is flat (`SessionMove` in packages/protocol, read as `ctx.payload.directory` by
+    // packages/server/src/handlers/session.ts); wrapping it in `location` is a schema error, not
+    // a missing folder. A 400 "Directory does not exist: <dir>" means the folder was not there.
     async function moveSession(id, directory) {
-        const got = await send("POST", "/api/session/" + encode(id) + "/move", { location: { directory: directory } });
+        const got = await send("POST", "/api/session/" + encode(id) + "/move", { directory: directory });
         if (got.failure) {
             return got.failure;
         }

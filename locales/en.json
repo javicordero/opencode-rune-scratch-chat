@@ -68,6 +68,7 @@
   "errors.name.reservedWord": "That name is reserved by the system.",
   "errors.name.trailingDotSpace": "A name cannot end with a dot or a space.",
   "errors.name.exists": "That folder already exists. Choose another name.",
+  "errors.target.exists": "That folder already exists. Convert will not overwrite it; choose another name.",
   "errors.path.empty": "Choose a folder.",
   "errors.path.notAbsolute": "Enter a full path.",
   "errors.path.exists": "That path already exists.",

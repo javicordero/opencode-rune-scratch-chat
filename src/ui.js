@@ -1018,52 +1018,66 @@ function createUi(ctx, deps) {
         }
         const check = converting.check;
         const error = checkText(check);
+        // Only a name or location problem paints a field; a copy or move failure is dialog-level.
+        const field = convert.errorField(check && check.code);
+        const nameError = field === "name" ? error : null;
+        const locationError = field === "location" ? error : null;
         const preview = previewPath(convertLocation.Text(), convertName.Text());
         const valid = check != null && check.kind === "ok";
+
+        const nameBody = [
+            ui.text(t("dialog.convert.name"), FIELD_LABEL),
+            ui.field({
+                key: "scratch-chat-convert-name-field",
+                editor: convertName,
+                label: t("dialog.convert.name"),
+                placeholder: t("dialog.convert.namePlaceholder"),
+                size: "large",
+                invalid: nameError !== null,
+                w: "full",
+                dir: "auto",
+            }),
+        ];
+        if (nameError) {
+            nameBody.push(ui.text(nameError, ERROR_LINE, { key: "scratch-chat-convert-name-error", role: "alert" }));
+        }
+
+        const locationBody = [
+            ui.text(t("dialog.convert.location"), FIELD_LABEL),
+            ui.row({ key: "scratch-chat-convert-location-row", w: "full", gap: 8, align: "center" }, [
+                ui.field({
+                    key: "scratch-chat-convert-location-field",
+                    editor: convertLocation,
+                    label: t("dialog.convert.location"),
+                    placeholder: t("dialog.convert.locationPlaceholder"),
+                    size: "large",
+                    grow: 1,
+                    shrink: true,
+                    minW: 0,
+                    dir: "ltr",
+                }),
+                ui.iconButton({
+                    key: "scratch-chat-convert-location-pick",
+                    icon: "folder",
+                    label: t("settings.change"),
+                    help: t("settings.change"),
+                    onPress: () => {
+                        pickInto(convertLocation);
+                    },
+                }),
+            ]),
+        ];
+        if (locationError) {
+            locationBody.push(ui.text(locationError, ERROR_LINE, { key: "scratch-chat-convert-location-error", role: "alert" }));
+        }
 
         const body = [
             ui.col({ key: "scratch-chat-convert-from", w: "full", gap: 4 }, [
                 ui.text(t("dialog.convert.from"), FIELD_HELP),
                 ui.text(converting.from, PATH_PREVIEW),
             ]),
-            ui.col({ key: "scratch-chat-convert-name", w: "full", gap: 6 }, [
-                ui.text(t("dialog.convert.name"), FIELD_LABEL),
-                ui.field({
-                    key: "scratch-chat-convert-name-field",
-                    editor: convertName,
-                    label: t("dialog.convert.name"),
-                    placeholder: t("dialog.convert.namePlaceholder"),
-                    size: "large",
-                    invalid: check != null && check.kind === "error",
-                    w: "full",
-                    dir: "auto",
-                }),
-            ]),
-            ui.col({ key: "scratch-chat-convert-location", w: "full", gap: 6 }, [
-                ui.text(t("dialog.convert.location"), FIELD_LABEL),
-                ui.row({ key: "scratch-chat-convert-location-row", w: "full", gap: 8, align: "center" }, [
-                    ui.field({
-                        key: "scratch-chat-convert-location-field",
-                        editor: convertLocation,
-                        label: t("dialog.convert.location"),
-                        placeholder: t("dialog.convert.locationPlaceholder"),
-                        size: "large",
-                        grow: 1,
-                        shrink: true,
-                        minW: 0,
-                        dir: "ltr",
-                    }),
-                    ui.iconButton({
-                        key: "scratch-chat-convert-location-pick",
-                        icon: "folder",
-                        label: t("settings.change"),
-                        help: t("settings.change"),
-                        onPress: () => {
-                            pickInto(convertLocation);
-                        },
-                    }),
-                ]),
-            ]),
+            ui.col({ key: "scratch-chat-convert-name", w: "full", gap: 6 }, nameBody),
+            ui.col({ key: "scratch-chat-convert-location", w: "full", gap: 6 }, locationBody),
         ];
 
         if (preview !== "") {
@@ -1074,7 +1088,7 @@ function createUi(ctx, deps) {
                 ])
             );
         }
-        if (error) {
+        if (error && field === null) {
             body.push(ui.text(error, ERROR_LINE, { key: "scratch-chat-convert-error", role: "alert" }));
         }
 

@@ -46,7 +46,7 @@ function createConvert({ sdk, fs, state, Sessions }) {
     if (paths.samePath(from, to) || paths.isInsideRoot(from, to)) {
       return fail("convert.sameFolder", to);
     }
-    if (await fs.exists(to)) return fail("name.exists", to);
+    if (await fs.exists(to)) return fail("target.exists", to);
 
     return ok({ from, to, session });
   }
@@ -59,7 +59,7 @@ function createConvert({ sdk, fs, state, Sessions }) {
     const { from, to, session } = planned;
 
     // plan() checked this; re-checking keeps a race from merging into an existing folder.
-    if (await fs.exists(to)) return fail("name.exists", to);
+    if (await fs.exists(to)) return fail("target.exists", to);
 
     const copied = await fs.copyTree(from, to);
     if (!copied.ok) return fail("copy.failed", copied.detail || copied.code || to);
@@ -82,4 +82,13 @@ function createConvert({ sdk, fs, state, Sessions }) {
   return { plan, run };
 }
 
-module.exports = { createConvert };
+// Which field the dialog flags for a Result code: the name field, the location field, or neither
+// (an action failure such as a copy or a move must not paint either field red).
+function errorField(code) {
+  if (typeof code !== "string" || code === "") return null;
+  if (code === "target.exists" || code.indexOf("name.") === 0) return "name";
+  if (code.indexOf("path.") === 0) return "location";
+  return null;
+}
+
+module.exports = { createConvert, errorField };
