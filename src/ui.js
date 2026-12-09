@@ -51,23 +51,6 @@ const NAV_WORDS = Object.freeze({
     grow: 1,
 });
 const NAV_ICON = Object.freeze({ size: 16, color: "text-faint", hoverGroupColor: "text-base" });
-// A conversation row reads a step brighter than an action row: its label is content, not a verb.
-const CHAT_WORDS = Object.freeze(Object.assign({}, NAV_WORDS, { color: "text-weak" }));
-const CHAT_ICON = Object.freeze(Object.assign({}, NAV_ICON, { color: "icon-weak" }));
-// The host's section header ("Projects"): 11.5pt/520, 16pt line height, 0.12 tracking in
-// `p.faint`, inside a 26pt row that starts 8pt in (apps/desktop/src/shell/view/sidebar/sections/
-// header.rs:15, :26, :60, :93-100, :146; HEAD_H is 26 in apps/desktop/src/shell/tabs/sections/
-// model.rs:15). A static label here: nothing to fold, nothing to rename.
-const SECTION_TITLE = Object.freeze({
-    size: 11.5,
-    weight: 520,
-    lineHeight: 16,
-    tracking: 0.12,
-    color: "text-faint",
-    truncate: true,
-    shrink: true,
-    minW: 0,
-});
 const FIELD_LABEL = Object.freeze({ size: 13, weight: "medium", lineHeight: 16, color: "text-chrome" });
 const FIELD_HELP = Object.freeze({ size: 11, weight: "regular", lineHeight: 16, color: "text-weak", wrap: true });
 const ERROR_LINE = Object.freeze({
@@ -108,7 +91,6 @@ function createUi(ctx, deps) {
 
     const Sessions = ctx.GetService("Sessions");
     const Dialog = ctx.GetService("Dialog");
-    const Tabs = ctx.GetService("Tabs");
     const System = ctx.GetService("System");
     const Workspace = ctx.GetService("Workspace");
     const Commands = ctx.GetService("Commands");
@@ -588,17 +570,17 @@ function createUi(ctx, deps) {
         );
     }
 
-    // ---- the sidebar block -------------------------------------------------------------------
+    // ---- the sidebar action rows -------------------------------------------------------------
 
-    // The block in `sidebar.section`, right below the native actions. The host wraps every
+    // Two rows in `sidebar.section`, right below the native actions. The host wraps every
     // section slot in `col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0)`
     // (apps/desktop/src/shell/view/sidebar.rs:363), while the native actions are a
     // `col().key("actions").gap(3.0)` (sidebar.rs:359) of 28pt rows; the 10 would leave a wider
-    // seam over the last native row than the 3 the native rows keep between them, so the block
+    // seam over the last native row than the 3 the native rows keep between them, so the section
     // pulls itself back by the difference (`mt: -7`). Each row is the closest native row: a
     // focusable button row. Label and icon ride the hover group to full text on hover or keyboard
     // focus, as `action_row`'s `group_color(p.text)` does (sidebar.rs:62-91).
-    function navRow(view, key, icon, label, onPress, words, ink) {
+    function navRow(view, key, icon, label, onPress) {
         return ui.row(
             Object.assign({}, NAV_ROW, {
                 key: key,
@@ -607,69 +589,19 @@ function createUi(ctx, deps) {
                     onPress();
                 }),
             }),
-            [ui.icon(icon, ink || NAV_ICON), ui.text(label, words || NAV_WORDS)]
+            [ui.icon(icon, NAV_ICON), ui.text(label, NAV_WORDS)]
         );
     }
 
-    // The conversations of the root, newest activity first: read from the host's cached list on
-    // render, never polled. `Sessions.Changed` bumps `rev`, and the memo redraws with the new
-    // order and titles. Closing a tab removes nothing here: the list derives from sessions.
-    function scratchChats() {
-        try {
-            return block.rows(Sessions.List() || [], rootPath());
-        } catch (e) {
-            return [];
-        }
-    }
-
-    function openChat(row) {
-        try {
-            Tabs.Open({ sessionId: row.id, server: row.serverId || undefined });
-        } catch (e) {
-            Toast.Error(errorText("network.error"));
-        }
-    }
-
-    // The "Scratch Chats" header, the two action rows, and the conversations in a capped list.
-    // src/section.js holds PLACEMENT, the single line that decides where all of this registers.
-    function sectionBlock(view) {
-        const chats = scratchChats();
-        const list = chats.map((row) =>
-            navRow(
-                view,
-                "scratch-chat-chat-" + row.id,
-                "comment",
-                row.title,
-                () => {
-                    openChat(row);
-                },
-                CHAT_WORDS,
-                CHAT_ICON
-            )
-        );
+    // No heading, no divider, no extra state: two actions, read as the native rows above them.
+    function sectionRows(view) {
         return ui.col({ key: "scratch-chat-section", w: "full", gap: 3, mt: -7 }, [
-            ui.row({ key: "scratch-chat-section-head", w: "full", h: 26, px: 8, align: "center" }, [
-                ui.text(t("sidebar.title"), SECTION_TITLE),
-            ]),
             navRow(view, "scratch-chat-new-row", "prompt", t("sidebar.new"), () => {
                 openNew();
             }),
             navRow(view, "scratch-chat-new-project-row", "grid-plus", t("sidebar.newProject"), () => {
                 openStartProject();
             }),
-            chats.length > 0
-                ? ui.col(
-                      {
-                          key: "scratch-chat-section-list",
-                          w: "full",
-                          gap: 3,
-                          mt: 4,
-                          maxH: block.LIST_MAX,
-                          scrollY: true,
-                      },
-                      list
-                  )
-                : null,
         ]);
     }
     // ---- the settings page -------------------------------------------------------------------
@@ -970,7 +902,7 @@ function createUi(ctx, deps) {
         id: "section",
         at: block.slotAt(block.PLACEMENT),
         order: 10,
-        render: (view) => view.Memo("scratch-chat-section", look(view), () => sectionBlock(view)),
+        render: (view) => view.Memo("scratch-chat-section", look(view), () => sectionRows(view)),
     });
 
     ctx.AddDialog({

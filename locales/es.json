@@ -80,6 +80,5 @@
   "errors.adopted.nothing": "Esta conversación ya está en su propia carpeta.",
   "errors.convert.sameFolder": "Elige una carpeta fuera del chat de pruebas.",
   "errors.http.error": "El servidor rechazó la petición.",
-  "errors.network.error": "La aplicación no pudo conectar con su servidor.",
-  "sidebar.title": "Scratch Chats"
+  "errors.network.error": "La aplicación no pudo conectar con su servidor."
 }
