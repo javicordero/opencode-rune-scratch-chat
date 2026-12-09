@@ -62,7 +62,7 @@ Services are **injected**; modules never call `ctx.GetService` themselves except
 plugin.toml        manifest (hub)
 init.js            wiring only: services -> modules -> commands/ui (hub)
 src/paths.js       pure helpers, no host APIs (unit-tested)
-src/section.js     sidebar block: placement, root filter, order, title (unit-tested)
+src/section.js     placement of the sidebar rows (unit-tested)
 src/fs.js          filesystem through Process.RunAsync
 src/sdk.js         HTTP API wrappers through Server.RequestAsync
 src/state.js       settings + bookkeeping in Store.Value
@@ -248,13 +248,9 @@ Surfaces:
 - Copy: clear titles and no subtitle that restates them; the fields and the primary button say what
   happens, errors and validation say what is wrong, and `draft` never appears in the UI (it is the
   host's word, kept only in this document and in `FINDINGS.md`).
-- `sidebar.section`: a `Scratch Chats` header (the host's section-header type: 11.5/520,
-  lh 16, tracking 0.12, `text-faint`, in a 26pt row at px 8), two native-looking rows — `New scratch
-  session` with `prompt` → `newScratchChat`, and `New project` with `grid-plus` → the start-project
-  dialog — then the root's conversations (from `Sessions.List`, newest `updated` first) in a list
-  capped at 240pt with `scrollY`; a row opens its tab and closing the tab leaves the row. The block's
-  slot is decided by `PLACEMENT` in `src/section.js` alone. Rows come from cached state;
-  `Sessions.Changed` triggers `refresh`.
+- `sidebar.section`: exactly two native-looking rows - `New scratch session` with `prompt` →
+  `newScratchChat`, and `New project` with `grid-plus` → the start-project dialog. No header, no
+  list, no divider; their slot is decided by `PLACEMENT` in `src/section.js` alone.
 - Settings page `settings` (`AddSettingsPage`): root path + Reveal + Change, `showActions` switch, shortcut read-only row.
 - Dialogs `start-project` and `convert`: `ui.dialogHeader`, labeled `ui.field` (with
   `ctx.CreateEditor`), folder row with a `PickDirectoryAsync` button, the final

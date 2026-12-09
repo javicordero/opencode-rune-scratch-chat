@@ -9,10 +9,8 @@ First version in the repository. Not published; the project has no remote.
 
 ### Added
 
-- The sidebar block: a `Scratch Chats` header drawn like the native section heads, the two action
-  rows (`prompt`, `grid-plus`), and the root's conversations newest-first in a list capped at 240pt
-  with its own scroll; a row opens that tab, and `PLACEMENT` in `src/section.js` is the single line
-  that decides where the block registers.
+- The sidebar's two rows carry `prompt` and `grid-plus`; `PLACEMENT` in `src/section.js`
+  is the single line that decides where they register.
 - Copy: a dialog is its title, its fields and its primary button - no subtitle restating them; errors
   and validation keep their lines, and `draft` does not appear in the UI or in the user-facing docs.
 
@@ -21,8 +19,7 @@ First version in the repository. Not published; the project has no remote.
 - Workspace root at `%LOCALAPPDATA%\Scratch Chat` (changeable in the settings page), created with its
   repository on first use. Nothing else is written at the root.
 - The root's project renamed to "Scratch Chats" once, remembered so a later user rename is kept.
-- Scratch Chats sidebar section: the conversations inside the root, each opening its tab; closing a
-  tab does not remove the row.
+- Scratch Chats sidebar section: only the two action rows; no header, no conversation list.
 - Start New Project: name and location; one folder under an existing parent and `git init` every
   time. An init that fails no longer rolls the folder back: the project and its chat open, and a
   non-blocking notice says it has no repository. The default parent
