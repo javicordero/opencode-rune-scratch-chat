@@ -9,6 +9,8 @@ First version in the repository. Not published; the project has no remote.
 
 ### Added
 
+- No Home card: the plugin registers nothing at `home.main`, so the Home route keeps only the
+  host's own content.
 - The sidebar's two rows carry `prompt` and `grid-plus`; `PLACEMENT` in `src/section.js`
   is the single line that decides where they register.
 - Copy: a dialog is its title, its fields and its primary button - no subtitle restating them; errors

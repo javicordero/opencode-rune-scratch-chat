@@ -36,6 +36,7 @@ asks again. Restart Rune if it was already running.
 - **Adopt**: a session born in the root gets its own subfolder, keeping id and history.
 - **Settings**: root path (Show, Change), row-actions switch, shortcut.
 - **Sidebar section**: the two action rows only - `New scratch session` and `New project`.
+- **Home**: no plugin card; the Home route is the host's alone.
 
 ## Changes
 

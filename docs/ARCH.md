@@ -243,8 +243,8 @@ createUi(ctx, deps) -> {
 ```
 
 Surfaces:
-- `home.main`: a card with the title, the root path in `text-weak`, and two buttons
-  (`New scratch session`, `New project`).
+- Registers nothing at `home.main`: the Home route is the host's alone, with no card, wrapper
+  or gap of ours.
 - Copy: clear titles and no subtitle that restates them; the fields and the primary button say what
   happens, errors and validation say what is wrong, and `draft` never appears in the UI (it is the
   host's word, kept only in this document and in `FINDINGS.md`).
@@ -330,7 +330,6 @@ Consequence for the design: "a private folder per conversation" is only true for
 - `sidebar.section` receives no height and no scrolling: the plugin must set `h`/`maxH` and drive `scrollY` itself (or `ui.virtualList`), inside ~226 pt of usable width.
 - `sidebar.section` stacks full-width rows under the native actions, `gap` 8 between slots; each plugin section is
   wrapped in a `col` with a 10pt top margin (`sidebar.rs:363`), which the plugin's own `mt: -7` cancels.
-- `home.main` draws only on the Home route, max 720 pt wide.
 - `System.Reveal` accepts any absolute local path, outside the workspace included (`open_in.rs:479-484`), so "show folder" works.
 - The native list cannot be hidden or replaced: the section adds to it.
 

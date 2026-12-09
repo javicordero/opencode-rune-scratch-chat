@@ -27,7 +27,7 @@ to verify the plugin loaded.
   chat there. No dialog.
 - **Scratch Chats section**: the sessions whose folder lives under the root, with a row menu to open,
   reveal the folder, convert, adopt (see below) or delete.
-- **New project** (the second row there, the Home card or the palette): a dialog with a name and a
+- **New project** (the second sidebar row or the palette): a dialog with a name and a
   location; creates exactly one folder under an existing parent, runs `git init` in it and opens a
   chat there. A failed init is reported, not rolled back.
 - **Convert to Project**: copies a scratch chat into a folder of its own, runs `git init` there and
