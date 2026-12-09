@@ -148,7 +148,7 @@ Non-2xx → `{ok:false, code:"http.error", detail: response.text}`; no response 
 
 ```js
 createState({ Store }) -> {
-  settings(): { root, gitByDefault, showActions, location }
+  settings(): { root, showActions, location }
   updateSettings(patch): void
   Changed: Signal                                // ctx signal; call Changed.Fire() after a write
   renamedProjectIds(): string[]                  // projects already renamed to "Scratch Chats"
@@ -242,16 +242,15 @@ createUi(ctx, deps) -> {
 ```
 
 Surfaces:
-- `sidebar.header`: one icon button (plus) → `newScratchChat`; tooltip `sidebar.header.tooltip`.
 - `home.main`: a card with the title, the root path in `text-weak`, and two buttons
-  (`New Scratch Chat`, `Start New Project`).
-- `sidebar.section`: `Scratch Chats` — the sessions inside the root (from `Sessions.List`), each row
+  (`New scratch session`, `New project`).
+- `sidebar.section`: two native-looking rows — `New scratch session` → `newScratchChat`, and
+  `New project` → the start-project dialog — then `Scratch Chats`, the sessions inside the root (from `Sessions.List`), each row
   with its title and a flyout of actions: open, open folder (`System.Reveal`), convert, delete.
   Root-born sessions show `Adopt`. Rows come from cached state; `Sessions.Changed` triggers `refresh`.
-- Settings page `settings` (`AddSettingsPage`): root path + Reveal + Change, `gitByDefault` switch,
-  `showActions` switch, shortcut read-only row.
+- Settings page `settings` (`AddSettingsPage`): root path + Reveal + Change, `showActions` switch, shortcut read-only row.
 - Dialogs `start-project` and `convert`: `ui.dialogHeader`, labeled `ui.field` (with
-  `ctx.CreateEditor`), folder row with a `PickDirectoryAsync` button, `ui.switch` for Git, the final
+  `ctx.CreateEditor`), folder row with a `PickDirectoryAsync` button, the final
   path previewed in `text-weak`, a primary button and a cancel button. Errors render as
   `status-danger` text with the translated code.
 
@@ -272,7 +271,7 @@ successful \`PATCH\`.
 
 ## 5. i18n key namespace
 
-`command.*`, `sidebar.header.*`, `home.*`, `section.*`, `dialog.project.*`, `dialog.convert.*`,
+`command.*`, `sidebar.*`, `home.*`, `dialog.project.*`, `dialog.convert.*`,
 `settings.*`, `errors.<code>`, `common.*`. Every error code in §4.1 needs an `errors.<code>` entry in
 both locales.
 
@@ -326,7 +325,8 @@ Consequence for the design: "a private folder per conversation" is only true for
 
 - The sidebar groups by **whatever the user picked** (`GroupBy`: none by default, then status/project/server). A single project only looks like one group when the user chooses *Project*. Each conversation row shows as `basename(directory)` under its project (`source.rs:276-280`).
 - `sidebar.section` receives no height and no scrolling: the plugin must set `h`/`maxH` and drive `scrollY` itself (or `ui.virtualList`), inside ~226 pt of usable width.
-- `sidebar.header` has room for one or two `small` icon buttons; it also renders on a collapsed sidebar (offscreen, inert).
+- `sidebar.section` stacks full-width rows under the native actions, `gap` 8 between slots; each plugin section is
+  wrapped in a `col` with a 10pt top margin (`sidebar.rs:363`), which the plugin's own `mt: -7` cancels.
 - `home.main` draws only on the Home route, max 720 pt wide.
 - `System.Reveal` accepts any absolute local path, outside the workspace included (`open_in.rs:479-484`), so "show folder" works.
 - The native list cannot be hidden or replaced: the section adds to it.

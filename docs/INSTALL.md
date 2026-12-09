@@ -99,11 +99,11 @@ deletes every conversation folder under it after you type `DELETE` at the prompt
 ## Verify it loaded
 
 1. **Settings > Extensions > Plugins**: "Scratch Chat" is listed, enabled, with no error.
-2. **Command palette**: *New Scratch Chat*, *Start New Project*, *Convert to Project* and *Scratch Chat
+2. **Command palette**: *New scratch session*, *New project*, *Convert to Project* and *Scratch Chat
    Settings* are there, under the *Scratch Chats* group.
-3. **Sidebar header**: the `+` button next to the list controls.
-4. **Sidebar section**: "Scratch Chats", with its own `+`, and an empty state until the first chat is
-   sent.
+3. **Sidebar rows**: *New scratch session* and *New project*, right under Home, Search sessions and
+   New session.
+4. **Sidebar section**: "Scratch Chats", with an empty state until the first chat is sent.
 5. **Settings page** (*Scratch Chat Settings*): shows the root path and the shortcut.
 
 ## Troubleshooting
@@ -115,5 +115,5 @@ deletes every conversation folder under it after you type `DELETE` at the prompt
 | The prompt was dismissed with "Not now" and nothing works | the plugin is installed but disabled | enable it in Settings > Extensions > Plugins |
 | `Ctrl+Alt+N` does nothing | the combination is taken by Windows or another app, or the window is not focused | rebind it in Settings > Shortcuts; the palette command keeps working |
 | Deleting a chat says the folder is locked and it stays | the conversation ran shell commands, so the server holds a lock on it until it exits | restart Rune and delete again, or remove the folder in Explorer; see [LIMITATIONS.md](LIMITATIONS.md) item 4 |
-| New Scratch Chat does nothing, or reports a git error | `git` is not on `PATH` | install git, make sure it resolves in a new terminal, restart Rune |
+| New scratch session does nothing, or the root has no repository | `git` is not on `PATH` | install git, make sure it resolves in a new terminal, restart Rune |
 | The root cannot be created | `%LOCALAPPDATA%` is not writable | change the root in the plugin's settings page to a folder you own |

@@ -26,8 +26,8 @@ asks again. Restart Rune if it was already running.
 
 ## First use
 
-- **Ctrl+Alt+N** (sidebar `+` or palette) creates a folder under the root and opens a draft.
-- **Start New Project**: name, parent folder, Git switch. The default parent
+- **Ctrl+Alt+N** (sidebar row or palette) creates a folder under the root and opens a draft.
+- **Start New Project** (or the sidebar's *New project* row): name and parent folder. The default parent
   (`%LOCALAPPDATA%\Scratch Chat Projects`) is created when missing; a location you pick is not.
 - **Convert to Project**: copies a chat, runs `git init` and moves the session with the flat
   `{directory}` payload the server expects; an existing target stays untouched (`target.exists`).
@@ -55,5 +55,5 @@ The full list is in [LIMITATIONS.md](LIMITATIONS.md). In short:
 - 33/33 checks against an isolated server (`scripts/validate.ps1 -WithServer`), on a private port
   and database under the temp folder.
 
-No windowed evidence for **Convert** or the sidebar section: the harness drives neither the palette
-nor the sidebar rows. Manual test pending by maintainer: Convert to Project, Adopt and Delete.
+The sidebar menu now has windowed screenshots (`docs/screenshots/11-menu-*.png`); **Convert**
+still has none, since the harness drives no dialog. Manual test pending by maintainer: Convert to Project, Adopt and Delete.

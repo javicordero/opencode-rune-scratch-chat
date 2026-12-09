@@ -16,16 +16,19 @@ First version in the repository. Not published; the project has no remote.
 - The root's project renamed to "Scratch Chats" once, remembered so a later user rename is kept.
 - Scratch Chats sidebar section: rows for the sessions inside the root, with open, reveal, convert,
   adopt and delete.
-- Start New Project: name, location and Git switch; one folder under an existing parent, optional
-  `git init`, rollback of the new folder when the init fails. The default parent
+- Start New Project: name and location; one folder under an existing parent and `git init` every
+  time. An init that fails no longer rolls the folder back: the project and its draft open, and a
+  non-blocking notice says it has no repository. The default parent
   (`%LOCALAPPDATA%\Scratch Chat Projects`) is created when it is missing; when it cannot be, the
   dialog still reports `path.notWritable`.
 - Convert to Project: copy, `git init`, one session move (`{directory}` payload, as the server's
   `session.move` expects); the source folder is kept. An existing target is reported as
   `target.exists`, and copy or move failures show at dialog level without painting the name field.
 - Adopt: moves a session born in the root into a subfolder of its own, keeping its id and history.
-- Settings page: root path with Reveal and Change, Git default for new projects, show-row-actions
-  switch, current shortcut.
-- `New Scratch Chat` bound to `Ctrl+Alt+N`.
+- Settings page: root path with Reveal and Change, show-row-actions switch, current shortcut.
+- `New scratch session` bound to `Ctrl+Alt+N`, as the first of two sidebar rows; the second,
+  `New project`, opens the start-project dialog. Both copy the native rows' 28pt metrics, 13pt/440
+  label, 16pt icon and hover/focus inks, and the section cancels the host's 10pt top margin so the
+  seam above them is the native 3pt.
 - Install and uninstall scripts for Windows PowerShell 5.1, and the docs set
   (`ARCH`, `FINDINGS`, `INSTALL`, `LIMITATIONS`).

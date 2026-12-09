@@ -40,9 +40,9 @@ subfolder, so two such sessions share a working directory.
 
 **Why.** The host owns that button; a plugin cannot rebind it to a different directory.
 
-**What you can do.** Use **New Scratch Chat** (the plugin's `+` in the sidebar header, the palette
-command or `Ctrl+Alt+N`) instead, or use **Adopt** on a session that already lives in the root: it
-gets a fresh subfolder and keeps its history.
+**What you can do.** Use **New scratch session** (the first row under the native sidebar actions,
+the palette command or `Ctrl+Alt+N`) instead, or use **Adopt** on a session that already lives in
+the root: it gets a fresh subfolder and keeps its history.
 
 ## 4. Deleting a conversation is best effort
 
@@ -94,10 +94,39 @@ shells out to `cmd.exe`.
 ## 8. The group only looks grouped when you group by project
 
 **What happens.** If the sidebar is grouped by status or by server, the Scratch Chats sessions appear
-under those headings like any other session. The plugin's own "Scratch Chats" section is always there,
-but the project grouping is a host setting.
+under those headings like any other session. The plugin's two action rows are always there, but the
+project grouping is a host setting.
 
 **Why.** The host groups by whatever the user picked, and the plugin cannot change that setting.
 
 **What you can do.** Choose **Project** in the sidebar's grouping menu if you want the renamed
 "Scratch Chats" project to be one group.
+
+## 9. The sidebar rows borrow the native row look, not its exact focus ring
+
+**What happens.** The two rows sit in the plugin's `sidebar.section` slot, below **New session**. They
+copy the native rows' height, padding, radius, 13pt/440 label, 16pt icon, `text-faint` ink that goes
+to full text on hover or focus, and their hover and press fills; their keyboard ring is the host's
+default 2pt ring outside the row, where the native rows draw it inside their edge.
+
+**Why.** The contract offers no navigation-entry slot and no per-node ring choice, so this is the
+closest the host lets a plugin get; the outline reads the same in light and dark themes.
+
+**Spacing.** The host wraps every section slot in a column with a 10pt top margin
+(`apps/desktop/src/shell/view/sidebar.rs:363`), while the native rows keep 3pt between them
+(`sidebar.rs:359`). The section cancels the difference with `mt: -7`, so the seam above the first
+row is 3pt: measured at 1280x820, the native rows end at y=166 and the two plugin rows sit at y=169
+and y=200, 28pt tall, 226pt wide, with the label at x=43 and 186pt of room.
+
+**Narrow windows.** At 700x800 the host starts with the sidebar collapsed to its 8pt rail and draws
+no toggle in the titlebar, so the rows are not on screen there at all; when the sidebar is open the
+rows are `w: full` with `minW: 0` and a truncating label, so they shorten instead of overflowing.
+
+## 10. A project always gets a repository, and a failed `git init` does not block it
+
+**What happens.** **New project** runs `git init` in the new folder every time; if Git is missing or
+the folder refuses it, the folder and its draft are created anyway and a non-blocking notice says the
+project has no repository.
+
+**Why.** The folder is what the user asked for, and a repository can be added later by hand; rolling
+the folder back would lose the name and the open draft for a reason outside the project itself.

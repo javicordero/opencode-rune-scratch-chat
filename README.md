@@ -22,19 +22,20 @@ to verify the plugin loaded.
 
 ## What you get
 
-- **New Scratch Chat** (`Ctrl+Alt+N`, palette and a `+` in the sidebar header): creates a folder
-  under the root, named `<YYYY-MM-DD>-<slug>`, and opens a draft session in it. No dialog.
+- **New scratch session** (palette, the first row under the native sidebar actions, or
+  `Ctrl+Alt+N`): creates a folder under the root, named `<YYYY-MM-DD>-<slug>`, and opens a draft
+  session in it. No dialog.
 - **Scratch Chats section**: the sessions whose folder lives under the root, with a row menu to open,
   reveal the folder, convert, adopt (see below) or delete.
-- **Start New Project**: a dialog with a name, a location and a Git switch; creates exactly one folder
-  under an existing parent and opens a draft there. With Git on, it runs `git init` and rolls the
-  folder back if that fails.
+- **New project** (the second row there, the Home card or the palette): a dialog with a name and a
+  location; creates exactly one folder under an existing parent, runs `git init` in it and opens a
+  draft there. A failed init is reported, not rolled back.
 - **Convert to Project**: copies a scratch chat into a folder of its own, runs `git init` there and
   moves the session into it. The id and the history stay; the original folder is never deleted.
 - **Adopt**: a session that was born in the root itself (for example through the native `+`) gets a
   subfolder of its own without losing its history.
-- **Settings page**: the root path with Show and Change, an "Initialize Git by default" switch for
-  new projects, a "show row actions" switch, and the current shortcut.
+- **Settings page**: the root path with Show and Change, a "show row actions" switch, and the
+  current shortcut.
 
 ## How it lays out your files
 
@@ -102,7 +103,7 @@ server.
 
 ## Screenshots
 
-Start New Project: name, an existing parent folder and the Git switch.
+Start New Project: name and an existing parent folder.
 
 ![Start New Project dialog](docs/screenshots/02-start-project.png)
 
@@ -110,8 +111,11 @@ The same dialog when the chosen parent is rejected.
 
 ![Start New Project rejection state](docs/screenshots/03-start-project-error.png)
 
-The Scratch Chats sidebar section is not captured: the harness can drive neither the palette nor the
-sidebar.
+The two rows above the session list, and the "Scratch Chats" group below them.
+
+![Sidebar rows, light theme](docs/screenshots/11-menu-light.png)
+
+![Sidebar rows, dark theme](docs/screenshots/11-menu-dark.png)
 
 ## License
 
