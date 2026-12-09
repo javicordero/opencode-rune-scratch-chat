@@ -9,15 +9,18 @@ First version in the repository. Not published; the project has no remote.
 
 ### Added
 
+- Copy: a dialog is its title, its fields and its primary button - no subtitle restating them; errors
+  and validation keep their lines, and `draft` does not appear in the UI or in the user-facing docs.
+
 - One-click scratch chat: a folder named `<YYYY-MM-DD>-<slug>` under a single root with one `.git`,
-  opened as a draft. No dialog, no session until the draft is sent.
+  opened as a new chat. No dialog, and nothing is written until the first message is sent.
 - Workspace root at `%LOCALAPPDATA%\Scratch Chat` (changeable in the settings page), created with its
   repository on first use. Nothing else is written at the root.
 - The root's project renamed to "Scratch Chats" once, remembered so a later user rename is kept.
 - Scratch Chats sidebar section: rows for the sessions inside the root, with open, reveal, convert,
   adopt and delete.
 - Start New Project: name and location; one folder under an existing parent and `git init` every
-  time. An init that fails no longer rolls the folder back: the project and its draft open, and a
+  time. An init that fails no longer rolls the folder back: the project and its chat open, and a
   non-blocking notice says it has no repository. The default parent
   (`%LOCALAPPDATA%\Scratch Chat Projects`) is created when it is missing; when it cannot be, the
   dialog still reports `path.notWritable`.

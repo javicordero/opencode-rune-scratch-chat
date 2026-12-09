@@ -125,8 +125,8 @@ rows are `w: full` with `minW: 0` and a truncating label, so they shorten instea
 ## 10. A project always gets a repository, and a failed `git init` does not block it
 
 **What happens.** **New project** runs `git init` in the new folder every time; if Git is missing or
-the folder refuses it, the folder and its draft are created anyway and a non-blocking notice says the
+the folder refuses it, the folder and its chat are created anyway and a non-blocking notice says the
 project has no repository.
 
 **Why.** The folder is what the user asked for, and a repository can be added later by hand; rolling
-the folder back would lose the name and the open draft for a reason outside the project itself.
+the folder back would lose the name and the open chat for a reason outside the project itself.

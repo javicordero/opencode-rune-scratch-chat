@@ -26,7 +26,9 @@ asks again. Restart Rune if it was already running.
 
 ## First use
 
-- **Ctrl+Alt+N** (sidebar row or palette) creates a folder under the root and opens a draft.
+- **Ctrl+Alt+N** (sidebar row or palette) creates a folder under the root and opens a chat in it.
+- Dialogs: a title, its fields and a primary button, with no subtitle restating them; errors and
+  validation stay, and no user-facing text says `draft`.
 - **Start New Project** (or the sidebar's *New project* row): name and parent folder. The default parent
   (`%LOCALAPPDATA%\Scratch Chat Projects`) is created when missing; a location you pick is not.
 - **Convert to Project**: copies a chat, runs `git init` and moves the session with the flat

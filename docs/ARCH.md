@@ -244,6 +244,9 @@ createUi(ctx, deps) -> {
 Surfaces:
 - `home.main`: a card with the title, the root path in `text-weak`, and two buttons
   (`New scratch session`, `New project`).
+- Copy: clear titles and no subtitle that restates them; the fields and the primary button say what
+  happens, errors and validation say what is wrong, and `draft` never appears in the UI (it is the
+  host's word, kept only in this document and in `FINDINGS.md`).
 - `sidebar.section`: two native-looking rows — `New scratch session` → `newScratchChat`, and
   `New project` → the start-project dialog — then `Scratch Chats`, the sessions inside the root (from `Sessions.List`), each row
   with its title and a flyout of actions: open, open folder (`System.Reveal`), convert, delete.

@@ -23,13 +23,13 @@ to verify the plugin loaded.
 ## What you get
 
 - **New scratch session** (palette, the first row under the native sidebar actions, or
-  `Ctrl+Alt+N`): creates a folder under the root, named `<YYYY-MM-DD>-<slug>`, and opens a draft
-  session in it. No dialog.
+  `Ctrl+Alt+N`): creates a folder under the root, named `<YYYY-MM-DD>-<slug>`, and opens a new
+  chat there. No dialog.
 - **Scratch Chats section**: the sessions whose folder lives under the root, with a row menu to open,
   reveal the folder, convert, adopt (see below) or delete.
 - **New project** (the second row there, the Home card or the palette): a dialog with a name and a
   location; creates exactly one folder under an existing parent, runs `git init` in it and opens a
-  draft there. A failed init is reported, not rolled back.
+  chat there. A failed init is reported, not rolled back.
 - **Convert to Project**: copies a scratch chat into a folder of its own, runs `git init` there and
   moves the session into it. The id and the history stay; the original folder is never deleted.
 - **Adopt**: a session that was born in the root itself (for example through the native `+`) gets a
