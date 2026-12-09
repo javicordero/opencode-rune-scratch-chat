@@ -14,8 +14,6 @@
   "command.delete.description": "Elimina esta conversación de pruebas y su carpeta.",
   "sidebar.new": "Nueva sesión scratch",
   "sidebar.newProject": "Nuevo proyecto",
-  "home.title": "Scratch Chats",
-  "home.description": "Una raíz, un proyecto: cada conversación tiene su propia carpeta.",
   "home.rootPending": "La carpeta raíz se crea al primer uso.",
   "dialog.project.title": "Nuevo proyecto",
   "dialog.project.name": "Nombre",

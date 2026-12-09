@@ -14,8 +14,6 @@
   "command.delete.description": "Delete this scratch conversation and its folder.",
   "sidebar.new": "New scratch session",
   "sidebar.newProject": "New project",
-  "home.title": "Scratch Chats",
-  "home.description": "One root, one project: every conversation gets a folder of its own.",
   "home.rootPending": "The root folder is created on first use.",
   "dialog.project.title": "Start New Project",
   "dialog.project.name": "Name",

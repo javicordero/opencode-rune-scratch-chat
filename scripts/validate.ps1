@@ -208,16 +208,14 @@ try {
         Check ("comando " + $cmd) ([regex]::IsMatch($index, $hitExpr)) ""
     }
 
-    # The compact header row is gone; only the section row and the home card remain.
+    # Only the two action rows: no compact header, and no Home card either.
     $sectionExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +sidebar\.section\b'
     $headerExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +sidebar\.header\b'
     $sectionOk = [regex]::IsMatch($index, $sectionExpr) -and -not [regex]::IsMatch($index, $headerExpr)
     Check "slot sidebar.section presente y ninguno en sidebar.header" $sectionOk ""
 
-    foreach ($slot in @("home.main")) {
-        $slotExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +' + [regex]::Escape($slot) + '\b'
-        Check ("slot " + $slot) ([regex]::IsMatch($index, $slotExpr)) ""
-    }
+    $homeExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +home\.main\b'
+    Check "slot home.main ausente (sin tarjeta)" (-not [regex]::IsMatch($index, $homeExpr)) ""
 
     $pluginErrors = [regex]::Matches($index, '(?m)^plugin scratch-chat: Error:.*')
     if ($pluginErrors.Count -gt 0) {

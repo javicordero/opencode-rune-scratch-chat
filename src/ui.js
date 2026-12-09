@@ -10,18 +10,6 @@ const paths = require("./paths");
 const block = require("./section");
 
 // Style objects every render shares, frozen once (the host decodes a frozen object a single time).
-const CARD_TITLE = Object.freeze({ size: 13, weight: "semibold", lineHeight: 18, color: "text-strong" });
-const CARD_BODY = Object.freeze({ size: 12, weight: "regular", lineHeight: 17, color: "text-weak", wrap: true });
-const PATH_LINE = Object.freeze({
-    size: 11,
-    weight: "regular",
-    lineHeight: 16,
-    mono: true,
-    truncate: true,
-    shrink: true,
-    minW: 0,
-});
-const ROW_ICON = Object.freeze({ size: 14, color: "icon-weak" });
 // The sidebar's native action rows (sidebar.rs `action_row`): 28pt, px-8, gap-8, radius 6, a
 // 13pt/440 label and a 16pt icon in `text-faint` that go to `text-base` while the row is
 // hovered or focused, with `surface-hover` and `surface-press` fills and an instant change.
@@ -519,57 +507,6 @@ function createUi(ctx, deps) {
         });
     }
 
-    // ---- the Home card -----------------------------------------------------------------------
-
-    function homeCard() {
-        const root = rootPath();
-        const line = root !== "" ? root : t("home.rootPending");
-        return ui.frame(
-            {
-                key: "scratch-chat-home",
-                direction: "col",
-                w: "full",
-                gap: 10,
-                pad: 12,
-                radius: 8,
-                fill: "surface-1",
-                border: "border-weak",
-            },
-            [
-                ui.col({ key: "scratch-chat-home-words", w: "full", gap: 2 }, [
-                    ui.text(t("home.title"), CARD_TITLE),
-                    ui.text(t("home.description"), CARD_BODY),
-                ]),
-                ui.row({ key: "scratch-chat-home-root", w: "full", gap: 6, align: "center", help: root !== "" ? root : undefined }, [
-                    ui.icon("folder", ROW_ICON),
-                    ui.text(line, PATH_LINE, { color: root !== "" ? "text-weak" : "text-weaker" }),
-                ]),
-                ui.row({ key: "scratch-chat-home-actions", w: "full", gap: 8, wrap: true }, [
-                    ui.button({
-                        key: "scratch-chat-home-new",
-                        text: t("command.new.title"),
-                        icon: "prompt",
-                        variant: "contrast",
-                        size: "small",
-                        onPress: () => {
-                            openNew();
-                        },
-                    }),
-                    ui.button({
-                        key: "scratch-chat-home-project",
-                        text: t("command.project.title"),
-                        icon: "grid-plus",
-                        variant: "outline",
-                        size: "small",
-                        onPress: () => {
-                            openStartProject();
-                        },
-                    }),
-                ]),
-            ]
-        );
-    }
-
     // ---- the sidebar action rows -------------------------------------------------------------
 
     // Two rows in `sidebar.section`, right below the native actions. The host wraps every
@@ -889,15 +826,6 @@ function createUi(ctx, deps) {
 
     // ---- registration ------------------------------------------------------------------------
 
-    ctx.AddSlot({
-        id: "home",
-        at: "home.main",
-        order: 10,
-        render: (view) => view.Memo("scratch-chat-home-card", look(view), () => homeCard()),
-    });
-
-    // The one registration point: src/section.js's PLACEMENT decides the slot (see its comment
-    // for B). Changing it is the whole move; the render below does not change.
     ctx.AddSlot({
         id: "section",
         at: block.slotAt(block.PLACEMENT),
