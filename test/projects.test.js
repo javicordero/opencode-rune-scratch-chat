@@ -88,10 +88,13 @@ function makeFs(base, options) {
   };
 }
 
-function makeProjects(settings, fs, opened) {
+function makeProjects(settings, fs, opened, init) {
+  const calls = { initVcs: [] };
   const sdk = {
-    initVcs: async function () {
-      return { ok: true, value: { vcs: "git", root: "" } };
+    calls: calls,
+    initVcs: async function (directory, provider) {
+      calls.initVcs.push([directory, provider]);
+      return init ? init(directory, provider) : { ok: true, value: { vcs: "git", root: "" } };
     },
   };
   const state = {
@@ -113,7 +116,11 @@ async function main() {
   try {
     const fs = makeFs(base);
     const opened = [];
-    const projects = makeProjects({}, fs, opened);
+    const inits = [];
+    const projects = makeProjects({}, fs, opened, function (directory, provider) {
+      inits.push([directory, provider]);
+      return { ok: true, value: { vcs: "git", root: "" } };
+    });
     const location = await projects.defaultLocation();
     assert.strictEqual(location, path.join(base, "Scratch Chat Projects"));
     assert.strictEqual(nodeFs.existsSync(location), false, "parent existed before the check");
@@ -125,11 +132,43 @@ async function main() {
     assert.ok(nodeFs.statSync(location).isDirectory(), "parent is not a directory");
     assert.strictEqual(result.value.exists, false, "the project folder must not exist yet");
 
-    const made = await projects.create({ name: "demo", location: location, git: true });
+    const made = await projects.create({ name: "demo", location: location });
     assert.ok(made.ok, "create failed: " + JSON.stringify(made));
     assert.ok(nodeFs.existsSync(path.join(location, "demo")), "project folder was not created");
     assert.strictEqual(opened.length, 1, "no draft opened");
     assert.strictEqual(opened[0].directory, path.join(location, "demo"));
+    // Git is no longer a switch: every project gets its repository.
+    assert.strictEqual(made.value.git, true);
+    assert.deepStrictEqual(inits, [[path.join(location, "demo"), "git"]]);
+  } finally {
+    nodeFs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+  await check("a project whose git init fails still opens, and says it has no repository", async function () {
+  const base = tempRoot();
+  try {
+    const fs = makeFs(base);
+    const opened = [];
+    const inits = [];
+    const projects = makeProjects({}, fs, opened, function (directory, provider) {
+      inits.push([directory, provider]);
+      return { ok: false, code: "git.missing", detail: "git not found" };
+    });
+    const location = path.join(base, "Scratch Chat Projects");
+    const made = await projects.create({ name: "demo", location: location });
+    assert.ok(made.ok, "create failed: " + JSON.stringify(made));
+    assert.strictEqual(made.value.directory, path.join(location, "demo"));
+    assert.strictEqual(made.value.git, false, "a missing repository must be reported");
+    assert.strictEqual(made.value.warning, "git.missing");
+    assert.ok(nodeFs.existsSync(path.join(location, "demo")), "the folder was rolled back");
+    assert.strictEqual(opened.length, 1, "the draft did not open");
+    assert.strictEqual(opened[0].directory, path.join(location, "demo"));
+
+    // The old `git: false` switch is gone: a caller asking for no repository still gets one.
+    const second = await projects.create({ name: "demo2", location: location, git: false });
+    assert.ok(second.ok, "second create failed: " + JSON.stringify(second));
+    assert.deepStrictEqual(inits[1], [path.join(location, "demo2"), "git"]);
   } finally {
     nodeFs.rmSync(base, { recursive: true, force: true });
   }

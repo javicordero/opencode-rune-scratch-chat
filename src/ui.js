@@ -5,6 +5,7 @@
 "use strict";
 
 const ui = require("@opencode/ui");
+const actions = require("./actions");
 const paths = require("./paths");
 
 // Style objects every render shares, frozen once (the host decodes a frozen object a single time).
@@ -19,28 +20,36 @@ const PATH_LINE = Object.freeze({
     shrink: true,
     minW: 0,
 });
-const SECTION_HEAD = Object.freeze({
-    size: 11,
-    weight: "medium",
-    lineHeight: 16,
-    tracking: 0.2,
-    color: "text-weak",
-    noWrap: true,
-    shrink: true,
-    minW: 0,
-    grow: 1,
+const ROW_ICON = Object.freeze({ size: 14, color: "icon-weak" });
+// The sidebar's native action rows (sidebar.rs `action_row`): 28pt, px-8, gap-8, radius 6, a
+// 13pt/440 label and a 16pt icon in `text-faint` that go to `text-base` while the row is
+// hovered or focused, with `surface-hover` and `surface-press` fills and an instant change.
+const NAV_ROW = Object.freeze({
+    w: "full",
+    h: 28,
+    px: 8,
+    gap: 8,
+    align: "center",
+    radius: 6,
+    role: "button",
+    focusable: true,
+    hoverGroup: true,
+    hover: "surface-hover",
+    press: "surface-press",
+    hoverTransition: "instant",
 });
-const SECTION_EMPTY = Object.freeze({ size: 12, weight: "regular", lineHeight: 17, color: "text-weaker", wrap: true });
-const ROW_WORDS = Object.freeze({
-    size: 12,
-    weight: "regular",
-    lineHeight: 18,
+const NAV_WORDS = Object.freeze({
+    size: 13,
+    weight: 440,
+    lineHeight: 16,
+    color: "text-faint",
+    hoverGroupColor: "text-base",
     truncate: true,
     shrink: true,
     minW: 0,
     grow: 1,
 });
-const ROW_ICON = Object.freeze({ size: 14, color: "icon-weak" });
+const NAV_ICON = Object.freeze({ size: 16, color: "text-faint", hoverGroupColor: "text-base" });
 const FIELD_LABEL = Object.freeze({ size: 13, weight: "medium", lineHeight: 16, color: "text-chrome" });
 const FIELD_HELP = Object.freeze({ size: 11, weight: "regular", lineHeight: 16, color: "text-weak", wrap: true });
 const ERROR_LINE = Object.freeze({
@@ -60,16 +69,6 @@ const PATH_PREVIEW = Object.freeze({
     selectable: true,
     dir: "ltr",
 });
-const ACTION_WORDS = Object.freeze({
-    size: 12,
-    weight: "regular",
-    lineHeight: 18,
-    truncate: true,
-    shrink: true,
-    minW: 0,
-    grow: 1,
-});
-
 // A check result the dialogs render: idle, checking, a translated error, an empty start, or valid.
 function idleCheck() {
     return { kind: "idle" };
@@ -91,10 +90,8 @@ function createUi(ctx, deps) {
 
     const Sessions = ctx.GetService("Sessions");
     const Dialog = ctx.GetService("Dialog");
-    const Tabs = ctx.GetService("Tabs");
     const System = ctx.GetService("System");
     const Workspace = ctx.GetService("Workspace");
-    const Popover = ctx.GetService("Popover");
     const Commands = ctx.GetService("Commands");
     const Toast = ctx.GetService("Toast");
     const I18n = ctx.GetService("I18n");
@@ -114,7 +111,7 @@ function createUi(ctx, deps) {
     const convertName = ctx.CreateEditor("");
     const convertLocation = ctx.CreateEditor("");
 
-    const project = { git: true, check: idleCheck(), busy: false, seq: 0, timer: null };
+    const project = { check: idleCheck(), busy: false, seq: 0, timer: null };
     const converting = { sessionId: "", from: "", check: idleCheck(), busy: false, seq: 0, timer: null };
 
     // A missing key comes back as the key itself (I18n's last fallback): show a known error instead.
@@ -172,14 +169,26 @@ function createUi(ctx, deps) {
         }
     }
 
-    function canConvert() {
-        let session = null;
+    function routedSession() {
         try {
-            session = Sessions.Routed();
+            return Sessions.Routed() || null;
         } catch (e) {
-            session = null;
+            return null;
         }
+    }
+
+    function canConvert() {
+        const session = routedSession();
         return !!session && !session.busy && isScratch(session);
+    }
+
+    // The two palette actions, switched by the settings page; the predicates live in actions.js.
+    function canAdopt() {
+        return actions.canAdopt(routedSession(), rootPath(), settings().showActions);
+    }
+
+    function canDelete() {
+        return actions.canDelete(routedSession(), rootPath(), settings().showActions);
     }
 
     // ---- actions that leave the render -------------------------------------------------------
@@ -269,6 +278,19 @@ function createUi(ctx, deps) {
         System.Reveal(root);
     }
 
+    function openAdopt() {
+        const session = routedSession();
+        if (session) adopt(session);
+    }
+
+    function openDelete() {
+        const session = routedSession();
+        if (!session || !canDelete()) {
+            return;
+        }
+        confirmDelete(session, session.directory);
+    }
+
     function adopt(session) {
         task.spawn(async () => {
             let res = null;
@@ -323,13 +345,13 @@ function createUi(ctx, deps) {
 
     // ---- live validation ---------------------------------------------------------------------
 
-    function checkTargetInto(target, name, location, git) {
+    function checkTargetInto(target, name, location) {
         target.seq += 1;
         const seq = target.seq;
         task.spawn(async () => {
             let res = null;
             try {
-                res = await projects.checkTarget({ name: name, location: location, git: git === true });
+                res = await projects.checkTarget({ name: name, location: location });
             } catch (e) {
                 res = null;
             }
@@ -351,7 +373,7 @@ function createUi(ctx, deps) {
         });
     }
 
-    function scheduleCheck(target, name, location, git) {
+    function scheduleCheck(target, name, location) {
         if (target.timer) {
             try {
                 task.cancel(target.timer);
@@ -366,7 +388,7 @@ function createUi(ctx, deps) {
         refresh();
         target.timer = task.delay(0.15, () => {
             target.timer = null;
-            checkTargetInto(target, name, location, git);
+            checkTargetInto(target, name, location);
         });
     }
 
@@ -394,8 +416,6 @@ function createUi(ctx, deps) {
     // ---- opening -----------------------------------------------------------------------------
 
     function openStartProject() {
-        const current = settings();
-        project.git = current.gitByDefault !== false;
         project.busy = false;
         project.check = idleCheck();
         projectName.SetText("");
@@ -403,7 +423,7 @@ function createUi(ctx, deps) {
             fillDefaultLocation(projectLocation);
         }
         Dialog.Open("start-project", {});
-        scheduleCheck(project, projectName.Text(), projectLocation.Text(), project.git);
+        scheduleCheck(project, projectName.Text(), projectLocation.Text());
     }
 
     function openConvert(sessionId, from) {
@@ -426,7 +446,7 @@ function createUi(ctx, deps) {
             fillDefaultLocation(convertLocation);
         }
         Dialog.Open("convert", { sessionId: session.id, from: directory });
-        scheduleCheck(converting, convertName.Text(), convertLocation.Text(), false);
+        scheduleCheck(converting, convertName.Text(), convertLocation.Text());
     }
 
     function submitProject() {
@@ -435,13 +455,12 @@ function createUi(ctx, deps) {
         }
         const name = projectName.Text();
         const location = projectLocation.Text();
-        const git = project.git === true;
         project.busy = true;
         refresh();
         task.spawn(async () => {
             let res = null;
             try {
-                res = await projects.create({ name: name, location: location, git: git });
+                res = await projects.create({ name: name, location: location });
             } catch (e) {
                 res = null;
             }
@@ -453,6 +472,10 @@ function createUi(ctx, deps) {
             }
             refresh();
             Dialog.Close();
+            // The folder and the draft are fine; only the repository is missing.
+            if (res.value && res.value.git === false) {
+                Toast.Info(t("toast.projectNoGit"));
+            }
         });
     }
 
@@ -545,266 +568,40 @@ function createUi(ctx, deps) {
         );
     }
 
-    // ---- the sidebar section -----------------------------------------------------------------
+    // ---- the sidebar action rows -------------------------------------------------------------
 
-    function scratchRows() {
-        let rows = [];
-        try {
-            rows = workspaces.list() || [];
-        } catch (e) {
-            rows = [];
-        }
-        const showActions = settings().showActions !== false;
-        let routedId = "";
-        try {
-            const routed = Sessions.Routed();
-            routedId = routed && typeof routed.id === "string" ? routed.id : "";
-        } catch (e) {
-            routedId = "";
-        }
-
-        const children = [
-            ui.row({ key: "scratch-chat-head", w: "full", minH: 24, gap: 4, align: "center" }, [
-                ui.text(t("section.title"), SECTION_HEAD, { role: "heading" }),
-                ui.iconButton({
-                    key: "scratch-chat-head-new",
-                    icon: "plus",
-                    label: t("command.new.title"),
-                    help: t("command.new.title"),
-                    size: "small",
-                    onPress: () => {
-                        openNew();
-                    },
-                }),
-            ]),
-        ];
-
-        if (rows.length === 0) {
-            children.push(
-                ui.col({ key: "scratch-chat-empty", w: "full", gap: 4, px: 6, py: 2 }, [
-                    ui.text(t("section.empty"), SECTION_EMPTY),
-                    ui.row({ key: "scratch-chat-empty-action", w: "full" }, [
-                        ui.button({
-                            key: "scratch-chat-empty-new",
-                            text: t("command.new.title"),
-                            icon: "plus",
-                            variant: "ghost-muted",
-                            size: "small",
-                            onPress: () => {
-                                openNew();
-                            },
-                        }),
-                    ]),
-                ])
-            );
-            return children;
-        }
-
-        for (const row of rows) {
-            const session = row.session;
-            if (!session || typeof session.id !== "string") {
-                continue;
-            }
-            const id = session.id;
-            const label =
-                typeof session.title === "string" && session.title.trim() !== ""
-                    ? session.title.trim()
-                    : folderName(row.directory);
-            const current = id === routedId;
-            // The whole left side opens the chat; the actions button is its sibling, never nested
-            // in the press target, so one press does one thing.
-            const line = [
-                ui.icon("comment", ROW_ICON),
-                ui.text(label, ROW_WORDS, { color: current ? "text-strong" : "text-base" }),
-            ];
-            const childrenOfRow = [
-                ui.row(
-                    {
-                        key: "scratch-chat-open-" + id,
-                        role: "button",
-                        label: label,
-                        help: row.directory,
-                        grow: 1,
-                        shrink: true,
-                        minW: 0,
-                        h: 26,
-                        px: 2,
-                        gap: 6,
-                        align: "center",
-                        onPress: () => {
-                            Tabs.Open({ sessionId: id });
-                        },
-                    },
-                    line
-                ),
-            ];
-            if (showActions) {
-                childrenOfRow.push(
-                    ui.iconButton({
-                        key: "scratch-chat-actions-" + id,
-                        icon: "outline-dots",
-                        label: t("section.actions"),
-                        help: t("section.actions"),
-                        size: "small",
-                        onPress: () => {
-                            Popover.Open({
-                                id: "row-actions",
-                                anchorKey: "scratch-chat-row-" + id,
-                                side: "right",
-                                gap: 4,
-                                data: {
-                                    sessionId: id,
-                                    directory: row.directory,
-                                    atRoot: row.atRoot === true,
-                                    title: label,
-                                },
-                            });
-                        },
-                    })
-                );
-            }
-            children.push(
-                ui.row(
-                    {
-                        key: "scratch-chat-row-" + id,
-                        w: "full",
-                        minH: 26,
-                        px: 4,
-                        gap: 2,
-                        align: "center",
-                        radius: 5,
-                        hover: "surface-hover",
-                        hoverTransition: "instant",
-                    },
-                    childrenOfRow
-                )
-            );
-        }
-        return children;
-    }
-
-    // ---- the row actions flyout --------------------------------------------------------------
-
-    function actionRow(key, icon, label, run, danger) {
-        const color = danger === true ? "status-danger" : "text-base";
-        return ui.option(
-            {
-                key: "scratch-chat-action-" + key,
-                direction: "row",
-                w: "full",
-                minH: 30,
-                px: 8,
-                gap: 8,
-                align: "center",
-                radius: 5,
+    // Two rows in `sidebar.section`, right below the native actions. The host wraps every
+    // section slot in `col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0)`
+    // (apps/desktop/src/shell/view/sidebar.rs:363), while the native actions are a
+    // `col().key("actions").gap(3.0)` (sidebar.rs:359) of 28pt rows; the 10 would leave a wider
+    // seam over the last native row than the 3 the native rows keep between them, so the section
+    // pulls itself back by the difference (`mt: -7`). The contract has no navigation-entry slot,
+    // so each row is the closest native row: a focusable button row. Label and icon ride the
+    // hover group to full text on hover or keyboard focus, as `action_row`'s
+    // `group_color(p.text)` does (sidebar.rs:62-91).
+    function navRow(view, key, icon, label, onPress) {
+        return ui.row(
+            Object.assign({}, NAV_ROW, {
+                key: key,
                 label: label,
-                hover: "surface-hover",
-                hoverTransition: "instant",
-                onPress: run,
-            },
-            [
-                ui.icon(icon, { size: 14, color: danger === true ? "status-danger" : "icon-weak" }),
-                ui.text(label, ACTION_WORDS, { color: color }),
-            ]
+                onPress: view.Handler(() => {
+                    onPress();
+                }),
+            }),
+            [ui.icon(icon, NAV_ICON), ui.text(label, NAV_WORDS)]
         );
     }
 
-    function rowActionsPopover(props) {
-        const data = props && props.data && typeof props.data === "object" ? props.data : {};
-        const sessionId = typeof data.sessionId === "string" ? data.sessionId : "";
-        let session = null;
-        try {
-            session = sessionId !== "" ? Sessions.Get(sessionId) : null;
-        } catch (e) {
-            session = null;
-        }
-        const directory =
-            session && typeof session.directory === "string" && session.directory !== ""
-                ? session.directory
-                : typeof data.directory === "string"
-                  ? data.directory
-                  : "";
-
-        if (!session || directory === "") {
-            return ui.col(
-                { key: "scratch-chat-row-actions", w: 220, pad: 8, gap: 4, fill: "surface-1", radius: 8, shadow: "floating" },
-                [ui.text(t("section.empty"), SECTION_EMPTY)]
-            );
-        }
-
-        const label =
-            typeof session.title === "string" && session.title.trim() !== ""
-                ? session.title.trim()
-                : typeof data.title === "string" && data.title !== ""
-                  ? data.title
-                  : folderName(directory);
-
-        const items = [
-            actionRow("open", "comment", t("section.action.open"), () => {
-                Popover.Close();
-                Tabs.Open({ sessionId: session.id });
+    // No heading, no divider, no extra state: two actions, read as the native rows above them.
+    function sectionRows(view) {
+        return ui.col({ key: "scratch-chat-section", w: "full", gap: 3, mt: -7 }, [
+            navRow(view, "scratch-chat-new-row", "plus", t("sidebar.new"), () => {
+                openNew();
             }),
-            actionRow("reveal", "folder", t("section.action.reveal"), () => {
-                Popover.Close();
-                System.Reveal(directory);
+            navRow(view, "scratch-chat-new-project-row", "folder", t("sidebar.newProject"), () => {
+                openStartProject();
             }),
-        ];
-        if (!session.busy && isScratch(session)) {
-            items.push(
-                actionRow("convert", "arrow-up-right", t("section.action.convert"), () => {
-                    Popover.Close();
-                    openConvert(session.id, directory);
-                })
-            );
-        }
-        if (data.atRoot === true) {
-            items.push(
-                actionRow("adopt", "folder", t("section.action.adopt"), () => {
-                    Popover.Close();
-                    adopt(session);
-                })
-            );
-        }
-        items.push(
-            actionRow(
-                "delete",
-                "outline-trash",
-                t("section.action.delete"),
-                () => {
-                    Popover.Close();
-                    confirmDelete(session, directory);
-                },
-                true
-            )
-        );
-
-        return ui.col(
-            {
-                key: "scratch-chat-row-actions",
-                w: 220,
-                pad: 4,
-                gap: 2,
-                fill: "surface-1",
-                radius: 8,
-                shadow: "floating",
-                border: "border-weak",
-            },
-            [
-                ui.text(label, { size: 11, weight: "medium", lineHeight: 16, color: "text-weak", truncate: true, px: 8, py: 4 }),
-                ui.listbox(
-                    {
-                        key: "scratch-chat-row-actions-list",
-                        label: t("section.actions"),
-                        focusGroup: true,
-                        w: "full",
-                        gap: 2,
-                        shrink: true,
-                        minH: 0,
-                    },
-                    items
-                ),
-            ]
-        );
+        ]);
     }
 
     // ---- the settings page -------------------------------------------------------------------
@@ -848,22 +645,6 @@ function createUi(ctx, deps) {
                         },
                     }),
                 ])
-            ),
-            ui.settingsRow(
-                {
-                    key: "scratch-chat-settings-git",
-                    id: "settings-git",
-                    title: t("settings.git"),
-                    description: t("settings.git.description"),
-                },
-                ui.switch({
-                    key: "scratch-chat-settings-git-switch",
-                    label: t("settings.git"),
-                    checked: current.gitByDefault !== false,
-                    onChange: (event) => {
-                        updateSettings({ gitByDefault: event.checked === true });
-                    },
-                })
             ),
             ui.settingsRow(
                 {
@@ -953,21 +734,6 @@ function createUi(ctx, deps) {
                         },
                     }),
                 ]),
-            ]),
-            ui.row({ key: "scratch-chat-project-git", w: "full", gap: 12, align: "center" }, [
-                ui.col({ key: "scratch-chat-project-git-words", grow: 1, shrink: true, minW: 0, gap: 2 }, [
-                    ui.text(t("dialog.project.git"), FIELD_LABEL),
-                    ui.text(t("dialog.project.git.description"), FIELD_HELP),
-                ]),
-                ui.switch({
-                    key: "scratch-chat-project-git-switch",
-                    label: t("dialog.project.git"),
-                    checked: project.git === true,
-                    onChange: (event) => {
-                        project.git = event.checked === true;
-                        refresh();
-                    },
-                }),
             ]),
         ];
 
@@ -1124,25 +890,6 @@ function createUi(ctx, deps) {
     // ---- registration ------------------------------------------------------------------------
 
     ctx.AddSlot({
-        id: "new",
-        at: "sidebar.header",
-        order: 10,
-        render: (view) =>
-            view.Memo("scratch-chat-sidebar-new", look(view), () =>
-                ui.iconButton({
-                    key: "scratch-chat-sidebar-plus",
-                    icon: "plus",
-                    label: t("sidebar.header.tooltip"),
-                    help: t("sidebar.header.tooltip"),
-                    size: "small",
-                    onPress: view.Handler(() => {
-                        openNew();
-                    }),
-                })
-            ),
-    });
-
-    ctx.AddSlot({
         id: "home",
         at: "home.main",
         order: 10,
@@ -1150,22 +897,10 @@ function createUi(ctx, deps) {
     });
 
     ctx.AddSlot({
-        id: "chats",
+        id: "section",
         at: "sidebar.section",
         order: 10,
-        render: (view) =>
-            view.Memo("scratch-chat-section", look(view), () =>
-                ui.col({ key: "scratch-chat-section", w: "full", gap: 2 }, scratchRows())
-            ),
-    });
-
-    ctx.AddPopover({
-        id: "row-actions",
-        render: (view, props) => {
-            const data = props && props.data && typeof props.data === "object" ? props.data : {};
-            const id = typeof data.sessionId === "string" ? data.sessionId : "";
-            return view.Memo("scratch-chat-row-actions", look(view) + ":" + id, () => rowActionsPopover(props));
-        },
+        render: (view) => view.Memo("scratch-chat-section", look(view), () => sectionRows(view)),
     });
 
     ctx.AddDialog({
@@ -1190,7 +925,6 @@ function createUi(ctx, deps) {
         icon: "comment",
         entries: [
             { id: "settings-root", title: t("settings.root"), description: t("settings.change"), keywords: "folder root path reveal change" },
-            { id: "settings-git", title: t("settings.git"), description: t("settings.git.description"), keywords: "git repository init" },
             { id: "settings-show-actions", title: t("settings.showActions"), keywords: "actions rows menu" },
             { id: "settings-shortcut", title: t("settings.shortcut"), keywords: "keybind keyboard shortcut hotkey" },
         ],
@@ -1225,28 +959,37 @@ function createUi(ctx, deps) {
         if (!Dialog.IsOpen("start-project")) {
             return;
         }
-        scheduleCheck(project, projectName.Text(), projectLocation.Text(), project.git);
+        scheduleCheck(project, projectName.Text(), projectLocation.Text());
     });
     connect(projectLocation.Changed, () => {
         if (!Dialog.IsOpen("start-project")) {
             return;
         }
-        scheduleCheck(project, projectName.Text(), projectLocation.Text(), project.git);
+        scheduleCheck(project, projectName.Text(), projectLocation.Text());
     });
     connect(convertName.Changed, () => {
         if (!Dialog.IsOpen("convert")) {
             return;
         }
-        scheduleCheck(converting, convertName.Text(), convertLocation.Text(), false);
+        scheduleCheck(converting, convertName.Text(), convertLocation.Text());
     });
     connect(convertLocation.Changed, () => {
         if (!Dialog.IsOpen("convert")) {
             return;
         }
-        scheduleCheck(converting, convertName.Text(), convertLocation.Text(), false);
+        scheduleCheck(converting, convertName.Text(), convertLocation.Text());
     });
 
-    return { refresh: refresh, openStartProject: openStartProject, openConvert: openConvert, canConvert: canConvert };
+    return {
+        refresh: refresh,
+        openStartProject: openStartProject,
+        openConvert: openConvert,
+        canConvert: canConvert,
+        openAdopt: openAdopt,
+        openDelete: openDelete,
+        canAdopt: canAdopt,
+        canDelete: canDelete,
+    };
 }
 
 module.exports = { createUi: createUi };

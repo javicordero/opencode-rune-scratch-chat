@@ -192,8 +192,6 @@ try {
     if (Test-Path $snap) { Info ("snap=" + $snap) } else { Info "snap=no generado" }
 
     Check "el run headless sale con exit 0" ($appCode -eq 0) ("exit=" + $appCode)
-    Check "stderr contiene 'plugin index:'" ([regex]::IsMatch($index, '(?m)^plugin index:')) ""
-
     Check "plugin scratch-chat listado" ([regex]::IsMatch($index, '(?m)^plugin index: plugin: scratch-chat\b')) "linea 'plugin index: plugin: scratch-chat ...'"
 
     $stateMatch = [regex]::Match($index, '(?m)^plugin index: plugin: scratch-chat[^\r\n]*')
@@ -205,12 +203,18 @@ try {
         Check "plugin scratch-chat en estado OK (no Failed)" $false "sin linea de estado"
     }
 
-    foreach ($cmd in @("scratch-chat.new", "scratch-chat.project", "scratch-chat.convert", "scratch-chat.settings")) {
+    foreach ($cmd in @("scratch-chat.new", "scratch-chat.project", "scratch-chat.convert", "scratch-chat.adopt", "scratch-chat.delete", "scratch-chat.settings")) {
         $hitExpr = '(?m)^plugin index: command: ' + [regex]::Escape($cmd) + '\b'
         Check ("comando " + $cmd) ([regex]::IsMatch($index, $hitExpr)) ""
     }
 
-    foreach ($slot in @("sidebar.header", "sidebar.section", "home.main")) {
+    # The compact header row is gone; only the section row and the home card remain.
+    $sectionExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +sidebar\.section\b'
+    $headerExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +sidebar\.header\b'
+    $sectionOk = [regex]::IsMatch($index, $sectionExpr) -and -not [regex]::IsMatch($index, $headerExpr)
+    Check "slot sidebar.section presente y ninguno en sidebar.header" $sectionOk ""
+
+    foreach ($slot in @("home.main")) {
         $slotExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +' + [regex]::Escape($slot) + '\b'
         Check ("slot " + $slot) ([regex]::IsMatch($index, $slotExpr)) ""
     }

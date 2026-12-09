@@ -4,8 +4,8 @@
 // The server stays the source of truth for sessions and projects; nothing here reads it.
 
 // The shape `settings()` always answers, whatever the store holds.
-const SETTINGS_KEYS = ["root", "gitByDefault", "showActions", "location"];
-const SETTINGS_DEFAULT = Object.freeze({ root: null, gitByDefault: true, showActions: true, location: null });
+const SETTINGS_KEYS = ["root", "showActions", "location"];
+const SETTINGS_DEFAULT = Object.freeze({ root: null, showActions: true, location: null });
 
 // A locked folder is worth retrying; a list this long is a bug, not a queue. The oldest go first.
 const PENDING_DELETES_LIMIT = 100;
@@ -25,7 +25,6 @@ const NO_SIGNAL = {
 function settingsDefault() {
     return {
         root: SETTINGS_DEFAULT.root,
-        gitByDefault: SETTINGS_DEFAULT.gitByDefault,
         showActions: SETTINGS_DEFAULT.showActions,
         location: SETTINGS_DEFAULT.location,
     };
@@ -42,7 +41,6 @@ function readSettings(raw) {
     const location = source.location;
     return {
         root: typeof root === "string" && root !== "" ? root : null,
-        gitByDefault: typeof source.gitByDefault === "boolean" ? source.gitByDefault : SETTINGS_DEFAULT.gitByDefault,
         showActions: typeof source.showActions === "boolean" ? source.showActions : SETTINGS_DEFAULT.showActions,
         location: typeof location === "string" && location !== "" ? location : null,
     };
@@ -51,7 +49,6 @@ function readSettings(raw) {
 function sameSettings(a, b) {
     return (
         a.root === b.root &&
-        a.gitByDefault === b.gitByDefault &&
         a.showActions === b.showActions &&
         a.location === b.location
     );

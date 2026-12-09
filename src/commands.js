@@ -1,4 +1,4 @@
-// Scratch Chat commands: the palette's four entries. Every run is synchronous and hands the work
+// Scratch Chat commands: the palette's six entries. Every run is synchronous and hands the work
 // to `workspaces` or to the UI module; failures come back as codes the toast translates.
 
 "use strict";
@@ -67,6 +67,31 @@ function register(ctx, deps) {
         enabled: () => deps.ui.canConvert(),
         run: () => {
             deps.ui.openConvert();
+        },
+    });
+
+    ctx.AddCommand({
+        id: "adopt",
+        title: t("command.adopt.title"),
+        description: t("command.adopt.description"),
+        group: t("command.group"),
+        order: 14,
+        // The settings switch and the routed conversation decide; no row menu to fall back on.
+        enabled: () => deps.ui.canAdopt(),
+        run: () => {
+            deps.ui.openAdopt();
+        },
+    });
+
+    ctx.AddCommand({
+        id: "delete",
+        title: t("command.delete.title"),
+        description: t("command.delete.description"),
+        group: t("command.group"),
+        order: 15,
+        enabled: () => deps.ui.canDelete(),
+        run: () => {
+            deps.ui.openDelete();
         },
     });
 

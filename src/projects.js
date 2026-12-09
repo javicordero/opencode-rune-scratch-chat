@@ -1,4 +1,4 @@
-// Start New Project: validate a target folder, create it once, optionally git init.
+// Start New Project: validate a target folder, create it once, always give it a repository.
 
 "use strict";
 
@@ -60,7 +60,10 @@ function createProjects({ sdk, fs, state, Layout }) {
     return ok({ directory, exists });
   }
 
-  // Creates exactly one new folder under an existing parent, then opens its draft.
+  // Creates exactly one new folder under an existing parent, runs `git init` in it (the
+  // server's `/api/vcs/init`, so no shell and its vcs cache stays right), then opens the draft.
+  // A repository that cannot be made costs the folder nothing: the project still opens and the
+  // caller says it has no Git.
   async function create(input) {
     const spec = input || {};
 
@@ -73,19 +76,14 @@ function createProjects({ sdk, fs, state, Layout }) {
     const made = await fs.mkdirs(directory);
     if (!made.ok) return fail("path.notWritable", directory);
 
-    if (spec.git) {
-      const vcs = await sdk.initVcs(directory, "git");
-      if (!vcs.ok) {
-        // Roll back only the folder this call created, then report whether it is really gone.
-        const removed = await fs.removeTree(directory);
-        const left = removed.ok ? await fs.exists(directory) : true;
-        const why = vcs.detail || vcs.code || "init failed";
-        return fail("git.failed", left ? why + "; folder left at " + directory : why);
-      }
-    }
-
+    const vcs = await sdk.initVcs(directory, "git");
     Layout.OpenDraft({ directory });
-    return ok({ directory });
+    if (!vcs.ok) {
+      // Non-blocking: the folder and its draft are what the user asked for. The code rides
+      // back so the UI can say the project has no repository.
+      return ok({ directory, git: false, warning: vcs.code || "git.failed" });
+    }
+    return ok({ directory, git: true });
   }
 
   return { defaultLocation, checkTarget, create };
