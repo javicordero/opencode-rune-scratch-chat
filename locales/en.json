@@ -80,5 +80,6 @@
   "errors.adopted.nothing": "This conversation is already in its own folder.",
   "errors.convert.sameFolder": "Choose a folder outside the scratch chat.",
   "errors.http.error": "The server refused the request.",
-  "errors.network.error": "The app could not reach its server."
+  "errors.network.error": "The app could not reach its server.",
+  "sidebar.title": "Scratch Chats"
 }
