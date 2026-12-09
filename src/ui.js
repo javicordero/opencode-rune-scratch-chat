@@ -680,9 +680,11 @@ function createUi(ctx, deps) {
 
     // ---- the dialogs -------------------------------------------------------------------------
 
-    function dialogShell(key, title, description, body, footer) {
+    // No subtitle: the fields and the primary button say what happens, and a line that restates them
+    // is one more thing to read (docs/ARCH.md, "Copy"). Errors and validation stay.
+    function dialogShell(key, title, body, footer) {
         return ui.col({ key: key, w: "full", fill: "bg-base" }, [
-            ui.dialogHeader({ key: key + "-header", title: title, description: description, wrapTitle: false }),
+            ui.dialogHeader({ key: key + "-header", title: title, wrapTitle: false }),
             ui.col({ key: key + "-body", w: "full", px: 16, pt: 4, pb: 8, gap: 20 }, body),
             ui.row({ key: key + "-footer", w: "full", px: 16, py: 12, gap: 8, justify: "end", align: "center" }, footer),
         ]);
@@ -752,7 +754,6 @@ function createUi(ctx, deps) {
         return dialogShell(
             "scratch-chat-start-project",
             t("dialog.project.title"),
-            t("dialog.project.description"),
             body,
             [
                 ui.button({
@@ -861,7 +862,6 @@ function createUi(ctx, deps) {
         return dialogShell(
             "scratch-chat-convert",
             t("dialog.convert.title"),
-            t("dialog.convert.description"),
             body,
             [
                 ui.button({

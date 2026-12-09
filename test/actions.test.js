@@ -83,7 +83,7 @@ async function main() {
     assert.strictEqual(es["command.adopt.title"], "Adoptar en workspace…");
     assert.strictEqual(en["command.delete.title"], "Delete conversation…");
     assert.strictEqual(es["command.delete.title"], "Eliminar conversación…");
-    for (const gone of ["section.title", "section.empty", "section.actions", "sidebar.header.tooltip", "settings.git", "settings.git.description", "dialog.project.git", "dialog.project.git.description"]) {
+    for (const gone of ["section.title", "section.empty", "section.actions", "sidebar.header.tooltip", "settings.git", "settings.git.description", "dialog.project.git", "dialog.project.git.description", "dialog.project.description", "dialog.convert.description"]) {
       assert.ok(!(gone in en), "orphan key " + gone);
       assert.ok(!(gone in es), "orphan key " + gone + " (es)");
     }
