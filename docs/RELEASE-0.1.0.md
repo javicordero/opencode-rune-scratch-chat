@@ -34,7 +34,9 @@ asks again. Restart Rune if it was already running.
 - **Convert to Project**: copies a chat, runs `git init` and moves the session with the flat
   `{directory}` payload the server expects; an existing target stays untouched (`target.exists`).
 - **Adopt**: a session born in the root gets its own subfolder, keeping id and history.
-- **Settings**: root path (Show, Change), Git default, row-actions switch, shortcut.
+- **Settings**: root path (Show, Change), row-actions switch, shortcut.
+- **Sidebar block**: `Scratch Chats` header, the two action rows and the root's chats newest-first
+  in a 240pt list with scroll; clicking a chat opens its tab.
 
 ## Changes
 
@@ -51,11 +53,12 @@ The full list is in [LIMITATIONS.md](LIMITATIONS.md). In short:
 
 ## Verification status
 
-- 41 pure Node tests (`node --test test/*.test.js`): 41 pass, 0 fail.
+- 157 pure Node tests (`node --test test/*.test.js`): 157 pass, 0 fail.
 - 15/15 headless checks (`scripts/validate.ps1` Phase A: index, four commands, three slots), also
   run against the extracted `dist` archive.
 - 33/33 checks against an isolated server (`scripts/validate.ps1 -WithServer`), on a private port
   and database under the temp folder.
 
-The sidebar menu now has windowed screenshots (`docs/screenshots/11-menu-*.png`); **Convert**
-still has none, since the harness drives no dialog. Manual test pending by maintainer: Convert to Project, Adopt and Delete.
+The sidebar block has windowed screenshots (`docs/screenshots/14-block-*.png`) and the dialogs show
+without subtitles (`12-dialog-project.png`); **Convert** still has none, since the harness drives no
+dialog. Manual test pending by maintainer: Convert to Project, Adopt and Delete.
