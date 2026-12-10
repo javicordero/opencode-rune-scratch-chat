@@ -2,13 +2,13 @@
 
 English · [Español](README.es.md)
 
-Scratch Chat is a native plugin for **OpenCode Rune** that turns "start a scratch conversation"
-into one click. Every scratch chat gets its own folder inside a single workspace root that holds
-one `.git`, so the app sees one project - renamed **Scratch Chats** - while each conversation works
-in a directory of its own. From there a conversation can be promoted into a real project, and a
-real project can be started anywhere.
+A native plugin for **OpenCode Rune** that starts a conversation without a project of its own
+and turns it into one when it earns it.
 
-## Related plugins
+Source code and issues:
+[javicordero/opencode-rune-scratch-chat](https://github.com/javicordero/opencode-rune-scratch-chat).
+
+### Related plugins
 
 - [Scratch Chat for OpenCode Desktop (V2)](https://github.com/javicordero/opencode-scratch-chat) - the sibling plugin, for the desktop app.
 - [Scratch Chat for Rune](https://github.com/javicordero/opencode-rune-scratch-chat) - this plugin.
@@ -16,75 +16,101 @@ real project can be started anywhere.
 ## Why Scratch Chat
 
 OpenCode is built around projects, and by default it wants one before the agent can start a
-conversation. Scratch Chat covers that gap inside the app: one shared scratch workspace, one folder
-per conversation, and a way to turn a conversation into a project without losing its context.
+conversation. The usual workaround was to iterate in ChatGPT or Claude, craft the prompt, and then
+carry it into OpenCode. Why not do the whole process in OpenCode?
+
+Scratch Chat covers that gap inside Rune: one shared scratch workspace, one folder per
+conversation, and a way to turn a conversation into a project without losing context.
 
 ## What it does
 
-- **New scratch session** - a folder of its own under the shared root, and a new chat opened in it.
-  No dialog.
-- **New project** - a name and a location, one new folder, a repository, and a chat inside.
-- **Convert to Project** - promotes a scratch conversation into a project folder of its own: a chat
-  folder inside the root is copied and the session moved into the copy; a conversation sitting at
-  the root itself is moved into `<location>\<name>`. The id and the history stay, and the source is
-  never deleted.
-- **Scratch Chats group** - the root's project is named once, so every conversation under it belongs
-  to the same group.
-- The interface ships in English and Spanish.
+- **New scratch chat.** Starts a conversation without an associated project: a folder of its own
+  under the shared root, opened as a new chat. No dialog.
+- **New project.** Asks for a name and a location, creates the folder and opens a new empty chat
+  inside, ready to work.
+- **Convert to Project.** Turns the open scratch chat into a project of its own. A conversation in
+  a folder inside the root is copied and the session moved into the copy; a conversation sitting
+  at the root itself is moved into `<location>\<name>`. The id and the history stay.
+- **Scratch Chats group.** The root's project is renamed once to **Scratch Chats**, so every
+  conversation under it belongs to the same group.
+- Available in English and Spanish.
 
-## Screenshots
+Not every conversation needs to become a project: scratch chats stay as folders under the shared
+root, and a project can be started at any time. Scratch Chat is open source (MIT).
 
-![Sidebar with the two Scratch Chats action rows above the Scratch Chats group](docs/screenshots/01-sidebar-light.png)
+## Demo
 
-![The Convert capsule above the composer](docs/screenshots/03-pill-light.png)
+> **Video pending.** No demo recording has been published yet.
 
-![The plugin's settings page](docs/screenshots/09-settings-light.png)
+<!-- When the recording exists, replace the placeholder with the video link or embed. -->
 
-| Capture | Shows |
-| --- | --- |
-| [`01-sidebar-light.png`](docs/screenshots/01-sidebar-light.png) | The sidebar with the two action rows above the Scratch Chats group, light theme |
-| [`02-sidebar-dark.png`](docs/screenshots/02-sidebar-dark.png) | The same, dark theme |
-| [`03-pill-light.png`](docs/screenshots/03-pill-light.png) | The Convert capsule above the composer, light theme |
-| [`04-pill-dark.png`](docs/screenshots/04-pill-dark.png) | The same, dark theme |
-| [`05-menu-horizontal-light.png`](docs/screenshots/05-menu-horizontal-light.png) | The ≡ menu open in a horizontal layout, light theme |
-| [`06-menu-horizontal-dark.png`](docs/screenshots/06-menu-horizontal-dark.png) | The same, dark theme |
-| [`07-dialog-project.png`](docs/screenshots/07-dialog-project.png) | The Start New Project dialog: name, location, path preview and primary button |
-| [`08-dialog-convert.png`](docs/screenshots/08-dialog-convert.png) | The Convert to Project dialog: source folder, name, location, preview and primary button |
-| [`09-settings-light.png`](docs/screenshots/09-settings-light.png) | The settings page: root with Show/Change, the Git switch and the shortcut rows |
-| [`10-settings-dark.png`](docs/screenshots/10-settings-dark.png) | The same, dark theme |
-| [`11-narrow.png`](docs/screenshots/11-narrow.png) | A narrow window: the sidebar collapses and the rows have no room |
-| [`12-many-tabs.png`](docs/screenshots/12-many-tabs.png) | Many tabs open in the window strip |
+## Actions and shortcuts
 
-## Where each action lives
+Everything is in the palette group **Scratch Chats**; the two session actions also sit in the
+sidebar, and the three main actions are in the ≡ menu.
+
+| Action | Also on | Shortcut |
+| --- | --- | --- |
+| New scratch chat | Sidebar row, ≡ menu | `Ctrl+Alt+Shift+N` (macOS: `Cmd+Alt+Shift+N`) |
+| Start New Project | Sidebar row, ≡ menu | `Ctrl+Alt+Shift+M` (macOS: `Cmd+Alt+Shift+M`) |
+| Convert to Project | Composer pill, ≡ menu | `Ctrl+Shift+C` (macOS: `Cmd+Shift+C`) |
+| Scratch Chat Settings | Settings page | none |
+
+Where each surface lives:
 
 | Surface | What it shows |
 | --- | --- |
 | Sidebar, left column (`sidebar.section`) | Two rows under the native actions: **New scratch session** and **New project** |
 | Composer pill (`convert-pill`) | The **Convert** capsule above the input, while the conversation is the root itself or a folder inside it and is not busy |
 | ≡ menu | **New scratch session**, **New project** and **Convert to Project** (under File on Windows and Linux, in the app menu on macOS) |
-| Command palette | Four commands in the group **Scratch Chats**: New scratch chat, Start New Project, Convert to Project, Scratch Chat Settings |
-| Settings page | Root folder with Show/Change, the Initialize Git switch and the two shortcut rows |
+| Command palette | Four commands in the group **Scratch Chats**: new, project, convert and settings |
+| Settings page | Root folder with Show/Change, the Git and titlebar switches, and the two shortcut rows |
 | Dialogs | Start New Project and Convert to Project |
+| Titlebar items | Off by default: two pills, **New chat** and **New project**, at the end of the titlebar in a horizontal layout; with side tabs the host also draws them at the foot of the sidebar |
 
 The conversations themselves stay in the host's lists and tabs; the plugin adds the rows, the
 pill, the menu items, the commands and the settings page.
 
+The composer pill is hidden while the conversation is busy, and the ≡ Convert item is disabled
+while the routed conversation cannot be converted. All three actions have default chords, and all
+of them can be rebound or cleared in **Settings › Shortcuts** of the host; the rows in the plugin's
+settings page are read-only. The host persists them in its own settings, not in `opencode.json`.
+
+No default binding uses a plain `Ctrl+Alt+<letter>`: on Windows AltGr sends `Ctrl+Alt`, and a
+focused text field (the composer, a dialog's name field) receives the chord as typed text before
+the window-wide shortcut runs. That is why Convert uses `Ctrl+Shift`, and why New and Project add
+Shift. New project also avoids `mod+alt+p`, which the host binds to DemoPause off Windows.
+
+## Settings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Root folder | `%LOCALAPPDATA%\Scratch Chat` | Where scratch chats live. Created on first use; change it at any time. **Show** opens it in Explorer, **Change** picks another folder. |
+| Initialize Git in new projects | On | Runs `git init` when the New Project flow creates a folder. Off creates the folder without a repository and without a warning. |
+| Show actions in the titlebar | Off | Adds the two titlebar pills. Enable it if you use horizontal tabs; in the vertical layout the same actions also appear at the foot of the sidebar. |
+| New scratch chat shortcut | - | Display only; change or clear the chord in Settings › Shortcuts. |
+| Convert to Project shortcut | - | Display only; change or clear the chord in Settings › Shortcuts. |
+
+These preferences live in the plugin's own stores, `settings` and `bookkeeping` (declared in
+`plugin.toml`), not in `opencode.json`.
+
 ## Requirements
 
 - **OpenCode Rune** with the plugin contract **1.15** or newer (`contract = "1.15"` in
-  `plugin.toml`).
-- **Windows.** The filesystem layer shells out to `cmd.exe` and `robocopy`; other platforms are not
-  tested and not supported.
+  `plugin.toml`; a newer 1.x host runs it).
+- **Windows 10/11.** The filesystem layer shells out to `cmd.exe` and `robocopy`; other platforms
+  are not tested and not supported (the code avoids crashing elsewhere, but nothing there is
+  verified).
 - **Git** on `PATH`. It initializes the root repository, the target of a conversion and the
   repository of a new project.
+- **PowerShell 5.1** or newer, only for the scripts in `scripts\`.
 
 ## Install
 
-It is a per-user install and needs no administrator rights. [docs/INSTALL.md](docs/INSTALL.md)
-covers the three routes: the dev loop (`--plugin-dir`, nothing installed), the per-user install with
-[scripts/install.ps1](scripts/install.ps1), and the uninstall with
-[scripts/uninstall.ps1](scripts/uninstall.ps1), plus the trust prompt and how to verify the plugin
-loaded.
+It is a per-user install and needs no administrator rights: everything goes under your own
+`%APPDATA%`. There are three routes - the dev loop, `scripts\install.ps1` and a manual copy -
+followed by the trust prompt. [docs/INSTALL.md](docs/INSTALL.md) has the long form, plus the
+uninstall and troubleshooting.
 
 ### Install with your AI agent
 
@@ -93,6 +119,42 @@ Copy this prompt into your AI agent:
 ```text
 Install the Scratch Chat plugin for OpenCode Rune. If you do not have the repository yet, clone https://github.com/javicordero/opencode-rune-scratch-chat (or download and unpack its archive) first. Then copy the plugin folder (the repository root, the one with plugin.toml) to %APPDATA%\rune-opencode\plugins\scratch-chat\, creating the folder if needed and leaving plugin.toml directly inside it. Do not delete anything outside %APPDATA%\rune-opencode\plugins\scratch-chat\. When you finish, tell me to restart OpenCode Rune and to accept the trust prompt (Enable plugin "Scratch Chat"? -> Enable).
 ```
+
+### Install from a clone or a zip
+
+From a clone of the repository, the script does the copy:
+
+```powershell
+powershell -NoProfile -File scripts\install.ps1
+```
+
+It installs into `%APPDATA%\rune-opencode\plugins\scratch-chat`, copying only what the app loads at
+runtime: `plugin.toml`, `init.js`, `app.js`, `src\`, `locales\` and both READMEs. `-Source` points
+at an unpacked zip, `-Data` at another Rune profile, `-Force` updates an existing install in place
+and `-WhatIf` previews it:
+
+```powershell
+powershell -NoProfile -File scripts\install.ps1 -Source "$env:TEMP\scratch-chat" -Force -WhatIf
+```
+
+Or copy by hand: create `%APPDATA%\rune-opencode\plugins\scratch-chat\` and put `plugin.toml`,
+`init.js`, `app.js`, `src\` and `locales\` in it, with `plugin.toml` directly inside - not one level
+deeper. Then restart Rune.
+
+To update, replace those files (`-Force` does it); your settings and conversations live elsewhere
+and stay. To remove it, [scripts/uninstall.ps1](scripts/uninstall.ps1) deletes the plugin folder and
+keeps the workspace root unless you pass `-RemoveWorkspaces`.
+
+### The trust prompt
+
+The first time Rune loads an installed plugin it has not approved, it asks: **Enable plugin
+"Scratch Chat"?**, warning that the plugin can read and change your files, run programs and reach
+the network. Choose **Enable** to run it, or **Not now** to skip it for this launch. Consent is
+stored per plugin id and per file content (a SHA-256 of the installed files): a new version, or any
+edit, asks again. A plugin loaded with `--plugin-dir` never asks.
+
+Restart Rune after installing, then check **Settings > Extensions > Plugins** for
+"Scratch Chat 0.1.0".
 
 ## Flows
 
@@ -113,16 +175,16 @@ an existing parent, runs `git init` in it and opens a chat there.
 - The location defaults to a usable parent outside the scratch root: the saved choice, the root's
   parent, or `%LOCALAPPDATA%\Scratch-Chat-Projects`.
 - A folder that already exists is refused (*That folder already exists. Choose another name.*).
-- `git init` is **non-blocking**: if Git is missing or the folder refuses it, the folder and its chat
-  are still created and a notice says **Project created without a Git repository**. Nothing is
-  rolled back.
+- `git init` is **non-blocking**: if Git is missing or the folder refuses it, the folder and its
+  chat are still created and a notice says **Project created without a Git repository**. Nothing
+  is rolled back.
 - The **Initialize Git in new projects** switch can turn repository creation off entirely; then no
   repository is made and no warning is shown.
 
 ### Convert to Project
 
-Opened from the pill, the ≡ menu or the palette. The dialog shows the source folder, a name, a
-destination location (with a folder picker) and the final path preview. It handles both scratch
+Opened from the pill, the ≡ menu or the palette. One dialog, with the source folder, a name, a
+destination location (with a folder picker) and the final path preview, handles both scratch
 origins: a conversation in a folder inside the root and one sitting at the root itself.
 
 - The conversation must exist, must not be busy, and its folder must be the root itself or a
@@ -131,8 +193,8 @@ origins: a conversation in a folder inside the root and one sitting at the root 
   ancestor that wraps it. A copy also cannot overlap the source in either direction. It must be
   free: a missing folder is fine, an existing empty folder is reused, a file and a non-empty folder
   are refused.
-- A conversation in a folder inside the root: the folder is copied to `<location>\<name>`, the copy
-  gets a repository if it has none, and the session is moved into the copy.
+- A conversation in a folder inside the root: the folder is copied to `<location>\<name>`, the
+  copy gets a repository if it has none, and the session is moved into the copy.
 - A conversation at the root itself: `<location>\<name>` is created (or an existing empty folder is
   reused), it gets a repository if it has none, and the session is moved into it.
 - Both cases check that the server reports the new directory, and keep the id and the history. The
@@ -157,51 +219,34 @@ origins: a conversation in a folder inside the root and one sitting at the root 
 - The folder name is `<YYYY-MM-DD>-<slug>`: the local date and a slug of the title or first prompt
   (`chat` when there is none), with `-2`, `-3`… when the name is taken.
 - The plugin writes **only** `.git` and conversation folders at the root: no `AGENTS.md`, no
-  `.gitignore`, no marker file. It never deletes the root or a conversation folder: a failed
+  `.gitignore`, no marker file. It never removes the root or a conversation folder; a failed
   conversion can only remove a folder it created itself, before the session move.
-- The root's project is renamed once to **Scratch Chats**; a later rename by the user is left alone.
-  The group only looks grouped when the sidebar is grouped by project - that is a host setting
-  ([docs/LIMITATIONS.md](docs/LIMITATIONS.md), item 8).
+- The root's project is renamed once to **Scratch Chats**; a later rename by the user is left
+  alone. The group only looks grouped when the sidebar is grouped by project - that is a host
+  setting ([docs/LIMITATIONS.md](docs/LIMITATIONS.md), item 8).
+- **This is an organizational separation, not a security sandbox.** One root means one git
+  worktree: file tools and the shell can reach every folder underneath it, and an `AGENTS.md` at
+  the root applies to every chat. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
-## The trust boundary
+## How it plugs into Rune
 
-**Scratch Chat is an organizational separation of folders, not a security sandbox.** One root means
-one git worktree: tools resolve relative paths from the conversation folder, but nothing stops an
-agent from reading or writing elsewhere inside the root, and an `AGENTS.md` at the root would
-reach every chat. The full list of limits is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+Rune is a desktop host and the plugin is a guest: plain CommonJS loaded from disk, with no build
+step, no bundler and no `dist` to copy.
 
-## Settings
+- **One process, no IPC.** The plugin runs in the same desktop process as the app: there is no
+  main/renderer split and no Ipc bridge to marshal calls across, unlike the two-process OpenCode
+  Desktop V2 plugin.
+- **The host's filesystem.** The plugin never opens a file itself: `src/fs.js` asks the host's
+  `Process` service to run `cmd.exe`, `robocopy` and `git`, because the workspace file APIs are
+  confined to the active workspace and the scratch root lives outside it.
+- **The host's HTTP server.** Session and project calls go through `Server.RequestAsync`, which
+  already knows the server's address and authentication; the plugin opens no connection of its
+  own.
+- **The host's UI kit.** Every surface is built from `@opencode/ui` nodes in slots the host
+  publishes; the plugin ships no HTML or CSS and forks nothing.
 
-The plugin's settings page holds:
-
-| Setting | Default | What it does |
-| --- | --- | --- |
-| Root folder | `%LOCALAPPDATA%\Scratch Chat` | Where conversations live. Created on first use. **Show** opens it in Explorer; **Change** picks another folder. |
-| Initialize Git in new projects | On | Runs `git init` when New project creates a folder. Off creates the folder with no repository and no warning. |
-| New scratch chat shortcut | - | Shows the effective chord; read-only. |
-| Convert to Project shortcut | - | Shows the effective chord; read-only. |
-
-Change or clear the shortcuts in **Settings › Shortcuts** of the host; the plugin's rows only
-display them.
-
-## Keyboard shortcuts
-
-`mod` is `Ctrl` on Windows and Linux and `Cmd` on macOS.
-
-| Action | Windows / Linux | macOS | Where it shows |
-| --- | --- | --- | --- |
-| New scratch session | `Ctrl+Alt+Shift+N` | `Cmd+Alt+Shift+N` | Palette, ≡ menu, plugin settings page, Settings › Shortcuts |
-| Start New Project | `Ctrl+Alt+Shift+M` | `Cmd+Alt+Shift+M` | Palette, ≡ menu, Settings › Shortcuts |
-| Convert to Project | `Ctrl+Shift+C` | `Cmd+Shift+C` | Palette, ≡ menu, plugin settings page, Settings › Shortcuts |
-| Scratch Chat Settings | none | none | Palette, Settings › Shortcuts |
-
-The plugin settings page draws shortcut rows only for New scratch session and Convert to Project;
-Start New Project and Scratch Chat Settings are rebound in Settings › Shortcuts.
-
-No default binding uses a plain `Ctrl+Alt+<letter>`: on Windows AltGr sends `Ctrl+Alt`, and a
-focused text field (the composer, a dialog's name field) receives the chord as typed text before
-the window-wide shortcut runs. That is why Convert uses `Ctrl+Shift`, and why New and Project add
-Shift. New project also avoids `mod+alt+p`, which the host binds to DemoPause off Windows.
+`plugin.toml` is the manifest: id, version, `contract = "1.15"`, entry `init.js` (the window half)
+and app `app.js` (the menubar half), plus two global stores, `settings` and `bookkeeping`.
 
 ## Development
 
@@ -210,22 +255,25 @@ There is no build step: the plugin is plain CommonJS, loaded as it is on disk.
 ```powershell
 # Load the folder directly, reload on save
 & "$env:LOCALAPPDATA\Programs\OpenCode Rune\opencode-desktop.exe" --plugin-dir "<repo>" --plugin-hot
-```
 
-Headless contract check: `--snap` and `--plugin-index` load every plugin and print what each one
-registers, without a window, without onboarding and without writing anything.
+# Pure tests
+node --test test/*.test.js
 
-```powershell
+# Headless contract check: load the plugin and print what it registers
 $env:RUNE_DIRS_ROOT = "$env:TEMP\opencode\snap-$PID"
 & "$env:LOCALAPPDATA\Programs\OpenCode Rune\opencode-desktop.exe" `
   --plugin-dir "<repo>" --plugin-index --snap "$env:TEMP\opencode\snap.png" 2>&1 |
   Select-String "plugin index:"
 ```
 
-The output lists plugins (state and origin), commands, slots, panels, popovers and settings pages.
-Dialogs are not listed there; open them in a windowed run to see them. Never point a windowed
-`RUNE_DIRS_ROOT` run at a scratch directory: a release build starts no sidecar and talks to your own
-server.
+`--plugin-index` and `--snap` load every plugin and print what each one registers, without a
+window, without onboarding and without writing anything. The output lists plugins (state and
+origin), commands, slots, panels, popovers and settings pages; dialogs are not listed there, so
+open them in a windowed run. Never point a windowed `RUNE_DIRS_ROOT` run at a scratch directory: a
+release build starts no sidecar and talks to your own server.
+
+[scripts/validate.ps1](scripts/validate.ps1) runs the same checks and, with `-WithServer`, exercises
+the flows against a private server whose data lives under the temp folder.
 
 ### Repository layout
 
@@ -237,7 +285,7 @@ src/         paths, fs, sdk, state, workspaces, projects, convert, group,
 locales/     en.json, es.json
 test/        node:test suites for the pure layers
 types/       host type declarations
-docs/        architecture, parity, limitations, install, findings, screenshots, release notes
+docs/        architecture, parity, limitations, install, findings, release notes
 scripts/     install, uninstall, pack, validate
 plugin.toml  manifest: id, version, contract 1.15, stores
 ```
@@ -254,7 +302,6 @@ Architecture and module contracts: [docs/ARCH.md](docs/ARCH.md).
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | What the host API cannot do and what the plugin cannot replicate |
 | [docs/FINDINGS.md](docs/FINDINGS.md) | The evidence register from probing the host |
 | [docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md) | The 0.1.0 release notes |
-| [docs/screenshots/README.md](docs/screenshots/README.md) | Index of the screenshots |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes |
 
 ## License

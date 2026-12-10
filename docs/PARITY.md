@@ -20,8 +20,8 @@ depend on that host and cannot be carried to another one.
 
 | Surface | What it draws | Registered by | Visibility |
 | --- | --- | --- | --- |
-| Sidebar section (`sidebar.section`, order 10) | Two action rows above the session list: "New scratch session" and "New project" | `src/ui.js` (`AddSlot`) | The sidebar exists. In a horizontal layout there is no sidebar. |
-| Titlebar items (`AddTitlebarItem`, ids `new-chat` then `new-project`) | Two pills: "New chat" (`prompt`) and "New project" (`grid-plus`), with the same handlers as the sidebar rows | `src/ui.js` | Hidden by default (`showTitlebarActions` is off). When the switch is on: horizontal, at the titlebar's end after the host's `+`; vertical (side tabs), at the foot of the sidebar, repeating the two sidebar rows. |
+| Sidebar section (`sidebar.section`, order 10) | Two action rows above the session list: "New scratch session" and "New project", each mounting its shortcut chip while hovered | `src/ui.js` (`AddSlot`) | The sidebar exists. In a horizontal layout there is no sidebar. |
+| Titlebar items (`AddTitlebarItem`, ids `new-chat` then `new-project`) | Two pills: "New chat" (`prompt`) and "New project" (`grid-plus`), with the same handlers as the sidebar rows; their accessible name adds the effective shortcut in parentheses | `src/ui.js` | Hidden by default (`showTitlebarActions` is off). When the switch is on: horizontal, at the titlebar's end after the host's `+`; vertical (side tabs), at the foot of the sidebar, repeating the two sidebar rows. |
 | Composer pill (`AddComposerPill`, id `convert-pill`, order 5) | The "Convert" capsule with `folder-add-left` | `src/ui.js` | The pill's session is the root itself or a folder strictly inside it, and is not busy |
 | ≡ menu (app menubar, items order 10-12) | New scratch session, New project, Convert to Project | `src/menubar.js` (app half) | Always on macOS (`menu: "app"`); on Windows and Linux only File…Help exists (`menu: "file"`) |
 | Command palette (4 commands, group "Scratch Chats", order 10-13) | New, project, convert, settings | `src/commands.js` | Convert is enabled only while its predicate holds |
@@ -190,13 +190,17 @@ user can change them in Settings › Shortcuts.
 
 | Action | Command id | Windows / Linux | macOS | Where it shows |
 | --- | --- | --- | --- | --- |
-| New scratch chat | `scratch-chat.new` | `Ctrl+Alt+Shift+N` | `Cmd+Alt+Shift+N` | Palette, ≡ menu chip, plugin settings page (keybind row), Settings › Shortcuts |
-| Start New Project | `scratch-chat.project` | `Ctrl+Alt+Shift+M` | `Cmd+Alt+Shift+M` | Palette, ≡ menu chip, Settings › Shortcuts |
+| New scratch chat | `scratch-chat.new` | `Ctrl+Alt+Shift+N` | `Cmd+Alt+Shift+N` | Palette, ≡ menu chip, sidebar row chip (hover), titlebar item accessible name, plugin settings page (keybind row), Settings › Shortcuts |
+| Start New Project | `scratch-chat.project` | `Ctrl+Alt+Shift+M` | `Cmd+Alt+Shift+M` | Palette, ≡ menu chip, sidebar row chip (hover), titlebar item accessible name, Settings › Shortcuts |
 | Convert to Project | `scratch-chat.convert` | `Ctrl+Shift+C` | `Cmd+Shift+C` | Palette, ≡ menu chip, plugin settings page (keybind row), Settings › Shortcuts |
 | Scratch Chat Settings | `scratch-chat.settings` | none | none | Palette, Settings › Shortcuts |
 
 The plugin settings page draws keybind rows only for New scratch chat and Convert to Project;
 the other two appear in the palette and in Settings › Shortcuts.
+
+The shortcut displays are built from the command id, never a literal chord: `ui.keybind({command})`
+draws the sidebar chip (the chip shows the user's current binding) and `Commands.Keybind` feeds the
+titlebar item's accessible name, so `src/keybinds.js` stays the single source of the defaults.
 
 No default binding uses the plain `Ctrl+Alt+<letter>` form: on Windows `AltGr` sends `Ctrl+Alt`,
 and a focused text field receives the chord as typed text

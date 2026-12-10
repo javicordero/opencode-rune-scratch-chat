@@ -301,7 +301,15 @@ Surfaces:
   host's word, kept only in this document and in `FINDINGS.md`).
 - `sidebar.section`: exactly two native-looking rows - `New scratch session` with `prompt` →
   `newScratchChat`, and `New project` with `grid-plus` → the start-project dialog. No header, no
-  list, no divider; their slot is decided by `PLACEMENT` in `src/section.js` alone.
+  list, no divider; their slot is decided by `PLACEMENT` in `src/section.js` alone. The shortcut
+  chip mounts only while the pointer is over its row: `ctx.CreateSignal()` gives `hovered`,
+  `hoveredRow` holds the row id, `onHover` sets it on enter and clears it on leave,
+  `connect(hovered, refresh)` re-renders the section, and each row renders
+  `ui.keybind({ command })` (`scratch-chat.new` / `scratch-chat.project`) or `null`. The chip shows
+  the effective binding, never a literal chord: `src/keybinds.js` stays the single source of the
+  defaults. Nothing is mounted at rest, so no width is reserved and the label truncates only during
+  the hover; the contract gives no per-row focus event, so keyboard focus does not mount it
+  (LIMITATIONS §20).
 - `AddTitlebarItem` `new-chat` then `new-project`, in that registration order: the two pills
   ("New chat" with `prompt`, "New project" with `grid-plus`) repeat the sidebar rows' handlers. The
   host draws them at the titlebar's end, after its `+`, in a horizontal layout, and at the foot of
@@ -312,7 +320,10 @@ Surfaces:
   possible with the supported API: there is no slot cleanup (`SlotSpec` is only
   `{id, at, order, render}`, d.ts:7874-7883; the only dispose is `ctx.Disposing` at the half
   level), a layout change does not bump the plugins epoch (slots.rs:555-562, redraw.rs:51-56), and
-  `show` receives no placement information (slots.rs:568).
+  `show` receives no placement information (slots.rs:568). `title` is the full sentence plus the
+  effective chord in parentheses (`withShortcut`, which reads `Commands.Keybind`), never the label:
+  the pill would widen and the vertical titlebar has no room; an unbound command leaves the text
+  alone.
 - `AddComposerPill` `convert-pill` (order 5): the Convert capsule above the composer, with
   `folder-add-left`, the short label `pill.convert` and `session.convert` as its accessible title.
   It shows when the pill's session is the root itself or a folder strictly inside it and is not
@@ -366,6 +377,11 @@ lands the first frame of a newly mounted slot, so no cross-fade is visible in pr
 still glides bounds changes (a sidebar resize) like the native rows. The plugin runs no manual
 animation ticks: a per-frame timer costs work every frame and flickers against the host's own
 compositor.
+
+The shortcut chip adds no motion of its own: a mount or unmount driven by the hover signal changes
+the row's content, and `layout: true` glides that bounds change like the native rows. At rest
+nothing is mounted, so the label keeps the full row; the chip's width appears only during the hover
+(LIMITATIONS §20).
 
 ### 4.13 `src/actions.js` — pure
 

@@ -570,16 +570,43 @@ function createUi(ctx, deps) {
     // pulls itself back by the difference (`mt: -7`). Each row is the closest native row: a
     // focusable button row. Label and icon ride the hover group to full text on hover or keyboard
     // focus, as `action_row`'s `group_color(p.text)` does (sidebar.rs:62-91).
-    function navRow(view, key, icon, label, onPress) {
+    // The shortcut rides the row's end, mounted only while the pointer is over that row: a
+    // `ui.keybind` bound to the row's command follows the user's rebinds (the chord is never
+    // written here), and no node at rest means no width is reserved - the label keeps the row.
+    // `hoveredRow` holds the value and `hovered` is the host signal that asks for the redraw (a
+    // signal carries no value itself): `onHover` sets it on enter and clears it on leave.
+    const hovered = ctx.CreateSignal();
+    let hoveredRow = null;
+
+    function setHovered(id) {
+        if (hoveredRow === id) {
+            return;
+        }
+        hoveredRow = id;
+        hovered.Fire();
+    }
+
+    function navRow(view, key, icon, label, command, onPress) {
         return ui.row(
             Object.assign({}, NAV_ROW, {
                 key: key,
                 label: label,
+                onHover: view.Handler((event) => {
+                    if (event && event.entered === true) {
+                        setHovered(key);
+                    } else if (hoveredRow === key) {
+                        setHovered(null);
+                    }
+                }),
                 onPress: view.Handler(() => {
                     onPress();
                 }),
             }),
-            [ui.icon(icon, NAV_ICON), ui.text(label, NAV_WORDS)]
+            [
+                ui.icon(icon, NAV_ICON),
+                ui.text(label, NAV_WORDS),
+                hoveredRow === key ? ui.keybind({ command: command }) : null,
+            ]
         );
     }
 
@@ -590,10 +617,10 @@ function createUi(ctx, deps) {
     // leave a hole in the sidebar while it faded.
     function sectionRows(view) {
         return ui.col({ key: "scratch-chat-section", w: "full", gap: 3, mt: -7, enter: "fade", layout: true }, [
-            navRow(view, "scratch-chat-new-row", "prompt", t("sidebar.new"), () => {
+            navRow(view, "scratch-chat-new-row", "prompt", t("sidebar.new"), "scratch-chat.new", () => {
                 openNew();
             }),
-            navRow(view, "scratch-chat-new-project-row", "grid-plus", t("sidebar.newProject"), () => {
+            navRow(view, "scratch-chat-new-project-row", "grid-plus", t("sidebar.newProject"), "scratch-chat.project", () => {
                 openStartProject();
             }),
         ]);
@@ -982,13 +1009,30 @@ function createUi(ctx, deps) {
     // entry points as the sidebar rows and their exact handlers. The host draws the pill, so the
     // label is short and `title` carries the full sentence as its accessible name. `show` reads
     // the setting on every call: turning it off in Settings hides the pills without a reload.
+    // The shortcut goes into that accessible name only, never the label: the pill would widen,
+    // and the vertical titlebar has no room. `Commands.Keybind` gives the user's effective chord
+    // already formatted ("Ctrl+Alt+Shift+N"), or null when unbound - then the name stays as is.
+    function withShortcut(text, command) {
+        let chord = null;
+        try {
+            chord = Commands.Keybind(command);
+        } catch (e) {
+            chord = null;
+        }
+        return typeof chord === "string" && chord !== "" ? text + " (" + chord + ")" : text;
+    }
+
     ctx.AddTitlebarItem({
         id: "new-chat",
         show: () => {
             if (!titlebar.titlebarVisible(settings())) {
                 return null;
             }
-            return { label: t("titlebar.new"), title: t("sidebar.new"), icon: "prompt" };
+            return {
+                label: t("titlebar.new"),
+                title: withShortcut(t("sidebar.new"), "scratch-chat.new"),
+                icon: "prompt",
+            };
         },
         run: openNew,
     });
@@ -999,7 +1043,11 @@ function createUi(ctx, deps) {
             if (!titlebar.titlebarVisible(settings())) {
                 return null;
             }
-            return { label: t("titlebar.newProject"), title: t("sidebar.newProject"), icon: "grid-plus" };
+            return {
+                label: t("titlebar.newProject"),
+                title: withShortcut(t("sidebar.newProject"), "scratch-chat.project"),
+                icon: "grid-plus",
+            };
         },
         run: openStartProject,
     });
@@ -1104,6 +1152,11 @@ function createUi(ctx, deps) {
         refresh();
     });
     connect(deps.Changed, () => {
+        refresh();
+    });
+    // A row's hover only asks for a redraw: the section memo's version carries `rev`, so that
+    // rebuild is what mounts or unmounts the chip.
+    connect(hovered, () => {
         refresh();
     });
 

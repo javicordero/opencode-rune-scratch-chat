@@ -255,3 +255,18 @@ epoch (slots.rs:555-562, redraw.rs:51-56), and `show` receives no placement info
 want the titlebar shortcuts in the horizontal layout and accept the duplicate in vertical. The ≡
 menu and the palette carry both actions as well.
 
+## 20. The sidebar shortcut chip shows only on hover, never on keyboard focus, and is dimmer than the native keycap
+
+**What happens.** The two sidebar rows mount their shortcut chip only while the pointer is over the
+row. At rest there is no chip node and the label keeps the full row (186 pt in the measured
+sidebar); while hovered, the chip takes 138.52 pt and the label truncates, and leaving the row
+unmounts it and restores the label. There is no per-row focus event, so keyboard focus does not show
+the chip as it does on the native rows. The chip's keycap also uses the plugin tone (`Tone::Row`),
+dimmer than the native rows' (`Tone::Selected`), and that tone cannot be configured.
+
+**Why.** The contract has no overlay, no per-row focus event and no readable hover state: the plugin
+tracks the hover with its own signal and re-renders, and the host picks the tone of plugin nodes.
+
+**What you can do.** Nothing at the UI: a shorter chord in Settings › Shortcuts narrows the chip,
+and the titlebar items carry the same shortcut in their accessible name.
+
