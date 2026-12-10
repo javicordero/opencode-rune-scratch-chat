@@ -241,7 +241,7 @@ error appears, and the next message changes the slug.
 right after the host's `+`, in a horizontal layout. With the sidebar layout (tabs on the side) the
 host draws them at the foot of the sidebar instead, repeating the two action rows. They are hidden
 by default: `showTitlebarActions` is off, so the vertical layout stays clean. Turning it on
-(Settings > Show quick actions in the titlebar) shows the pills in both placements: horizontal
+(Settings > Show actions in the titlebar) shows the pills in both placements: horizontal
 after the `+`, vertical at the sidebar's foot with the duplicate.
 
 **Why.** Hiding them only in the vertical layout is not possible with the supported API, so the
