@@ -64,6 +64,7 @@ init.js            wiring only: services -> modules -> commands/ui (hub)
 src/paths.js       pure helpers, no host APIs (unit-tested)
 src/actions.js     conversation predicates (unit-tested)
 src/section.js     placement of the sidebar rows (unit-tested)
+src/titlebar.js    visibility of the titlebar items (pure, unit-tested)
 src/fs.js          filesystem through Process.RunAsync
 src/sdk.js         HTTP API wrappers through Server.RequestAsync
 src/state.js       settings + bookkeeping in Store.Value
@@ -156,7 +157,7 @@ Non-2xx → `{ok:false, code:"http.error", detail: response.text}`; no response 
 
 ```js
 createState({ Store }) -> {
-  settings(): { root, location, initGit }        // initGit defaults to true
+  settings(): { root, location, initGit, showTitlebarActions }   // initGit and showTitlebarActions default to true
   updateSettings(patch): void
   Changed: Signal                                // ctx signal; call Changed.Fire() after a write
   renamedProjectIds(): string[]                  // projects already renamed to "Scratch Chats"
@@ -170,7 +171,9 @@ module also exports its pure helpers (`normalizeSettings`, `applySettingsPatch`,
 only: the projects already renamed to "Scratch Chats".
 `root` default is resolved lazily (`fs.localAppData() + "\\Scratch Chat"`) and stored on first use.
 The server is the source of truth for sessions/projects; the store holds preferences and retry
-bookkeeping only.
+bookkeeping only. `showTitlebarActions` defaults to false: it is the manual override for the
+titlebar items, because hiding them only in the sidebar layout is not possible with the supported
+API (§4.10).
 
 ### 4.6 `src/workspaces.js`
 
@@ -299,12 +302,24 @@ Surfaces:
 - `sidebar.section`: exactly two native-looking rows - `New scratch session` with `prompt` →
   `newScratchChat`, and `New project` with `grid-plus` → the start-project dialog. No header, no
   list, no divider; their slot is decided by `PLACEMENT` in `src/section.js` alone.
+- `AddTitlebarItem` `new-chat` then `new-project`, in that registration order: the two pills
+  ("New chat" with `prompt`, "New project" with `grid-plus`) repeat the sidebar rows' handlers. The
+  host draws them at the titlebar's end, after its `+`, in a horizontal layout, and at the foot of
+  the sidebar with side tabs; it owns that placement and never tells the plugin the layout. `show`
+  is gated by `titlebarVisible(settings)` from `src/titlebar.js` (it returns `null` when the
+  setting is off). `showTitlebarActions` defaults to false, so they are hidden unless the user
+  turns them on; when on, the vertical layout shows the duplicate. Hiding them only there is not
+  possible with the supported API: there is no slot cleanup (`SlotSpec` is only
+  `{id, at, order, render}`, d.ts:7874-7883; the only dispose is `ctx.Disposing` at the half
+  level), a layout change does not bump the plugins epoch (slots.rs:555-562, redraw.rs:51-56), and
+  `show` receives no placement information (slots.rs:568).
 - `AddComposerPill` `convert-pill` (order 5): the Convert capsule above the composer, with
   `folder-add-left`, the short label `pill.convert` and `session.convert` as its accessible title.
   It shows when the pill's session is the root itself or a folder strictly inside it and is not
   busy (`actions.canConvert`); `run` opens the convert dialog for that session and directory.
 - Settings page `settings` (`AddSettingsPage`): root path + Reveal + Change, the `initGit` switch,
-  the new-chat and convert shortcuts read-only rows.
+  the `showTitlebarActions` switch (off by default), the new-chat and convert shortcuts read-only
+  rows.
 - Dialogs `start-project` and `convert`: `ui.dialogHeader`, labeled `ui.field` (with
   `ctx.CreateEditor`), folder row with a `PickDirectoryAsync` button, the final
   path previewed in `text-weak`, a primary button and a cancel button. Errors render as
@@ -365,9 +380,9 @@ item: no setting gates it (`showActions` is gone) and the root conversation coun
 
 ## 5. i18n key namespace
 
-`command.*`, `sidebar.*`, `home.*`, `dialog.project.*`, `dialog.convert.*`,
+`command.*`, `sidebar.*`, `titlebar.*`, `home.*`, `dialog.project.*`, `dialog.convert.*`,
 `settings.*`, `common.*`, `toast.*`, `session.*`, `pill.*`, `errors.<code>`. Every error code in §4.1
-needs an `errors.<code>` entry in both locales; the two files hold 77 keys each and keep the same
+needs an `errors.<code>` entry in both locales; the two files hold 81 keys each and keep the same
 keys in the same order (`test/i18n.test.js`).
 
 ## 6. Invariants
@@ -388,6 +403,13 @@ keys in the same order (`test/i18n.test.js`).
 9. **Contract floor.** `contract = "1.15"` in `plugin.toml`; nothing used may have a higher
    `@since`. (`home.main` 1.14, `sidebar.section` 1.14, `sidebar.header` 1.15, `PluginDataDir` 1.15,
    `Sessions.List` 1.14, `PickDirectoryAsync` 1.14.)
+10. **Reactive `show`, no layout knowledge.** A titlebar item's `show` runs again after
+    `Contribution.Refresh` and after any signal the plugin fires, and it reads the settings on every
+    call, so a settings write updates both items without a reload. The plugin is never told the
+    window's layout: `show` cannot hide the items only in the vertical layout, where the host also
+    draws them at the sidebar's foot. Automatic hiding there is not possible with the supported API
+    (no slot cleanup, no plugin epoch on a layout change, no placement in `show`; §4.10), so
+    `showTitlebarActions` is a manual override and defaults to false.
 
 ## 7. File ownership
 

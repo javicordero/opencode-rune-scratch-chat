@@ -15,7 +15,7 @@ const {
     sameSettings,
 } = require("../src/state.js");
 
-const SETTINGS_DEFAULT = { root: null, location: null, initGit: true };
+const SETTINGS_DEFAULT = { root: null, location: null, initGit: true, showTitlebarActions: false };
 const BOOKKEEPING_DEFAULT = { renamed: [] };
 
 // --- normalizeSettings -----------------------------------------------------
@@ -39,21 +39,44 @@ test("normalizeSettings: a partial object keeps the keys it has and defaults the
         root: "C:/work",
         location: null,
         initGit: true,
+        showTitlebarActions: false,
     });
     assert.deepStrictEqual(normalizeSettings({ location: "C:/work/sub" }), {
         root: null,
         location: "C:/work/sub",
         initGit: true,
+        showTitlebarActions: false,
     });
     assert.deepStrictEqual(normalizeSettings({ initGit: false }), {
         root: null,
         location: null,
         initGit: false,
+        showTitlebarActions: false,
+    });
+    assert.deepStrictEqual(normalizeSettings({ showTitlebarActions: true }), {
+        root: null,
+        location: null,
+        initGit: true,
+        showTitlebarActions: true,
     });
 });
 
+test("normalizeSettings: showTitlebarActions defaults to false", () => {
+    assert.equal(normalizeSettings(undefined).showTitlebarActions, false);
+    assert.equal(normalizeSettings({}).showTitlebarActions, false);
+});
+
+test("normalizeSettings: a non-boolean showTitlebarActions falls back to false", () => {
+    for (const raw of ["yes", 0, 1, null, {}, []]) {
+        assert.equal(normalizeSettings({ showTitlebarActions: raw }).showTitlebarActions, false, String(raw));
+    }
+});
+
 test("normalizeSettings: wrong types fall back key by key", () => {
-    assert.deepStrictEqual(normalizeSettings({ root: 42, location: {}, initGit: "yes" }), SETTINGS_DEFAULT);
+    assert.deepStrictEqual(
+        normalizeSettings({ root: 42, location: {}, initGit: "yes", showTitlebarActions: "yes" }),
+        SETTINGS_DEFAULT
+    );
 });
 
 test("normalizeSettings: empty strings count as unset", () => {
@@ -61,9 +84,14 @@ test("normalizeSettings: empty strings count as unset", () => {
 });
 
 test("normalizeSettings: extra keys are dropped and the result is a fresh object", () => {
-    const raw = { root: "C:/work", location: "C:/work/sub", initGit: false, legacy: 1 };
+    const raw = { root: "C:/work", location: "C:/work/sub", initGit: false, showTitlebarActions: true, legacy: 1 };
     const first = normalizeSettings(raw);
-    assert.deepStrictEqual(first, { root: "C:/work", location: "C:/work/sub", initGit: false });
+    assert.deepStrictEqual(first, {
+        root: "C:/work",
+        location: "C:/work/sub",
+        initGit: false,
+        showTitlebarActions: true,
+    });
     assert.notStrictEqual(normalizeSettings(raw), first);
 });
 
@@ -73,7 +101,7 @@ test("readSettings is the same pure read as normalizeSettings", () => {
 
 // --- applySettingsPatch ----------------------------------------------------
 
-const base = { root: "C:/work", location: null, initGit: true };
+const base = { root: "C:/work", location: null, initGit: true, showTitlebarActions: false };
 
 test("applySettingsPatch: undefined fields keep their current value", () => {
     assert.deepStrictEqual(applySettingsPatch(base, { root: undefined }), base);
@@ -86,9 +114,14 @@ test("applySettingsPatch: given fields replace their current value", () => {
         root: "C:/work",
         location: "C:/work/sub",
         initGit: true,
+        showTitlebarActions: false,
     });
     assert.deepStrictEqual(applySettingsPatch(base, { root: null }), { ...base, root: null });
     assert.deepStrictEqual(applySettingsPatch(base, { initGit: false }), { ...base, initGit: false });
+    assert.deepStrictEqual(applySettingsPatch(base, { showTitlebarActions: true }), {
+        ...base,
+        showTitlebarActions: true,
+    });
 });
 
 test("applySettingsPatch: an empty patch value normalizes to unset rather than to the stored text", () => {
@@ -100,7 +133,13 @@ test("applySettingsPatch: a malformed patch value falls back to the default for 
         root: null,
         location: null,
         initGit: true,
+        showTitlebarActions: false,
     });
+});
+
+test("applySettingsPatch: a non-boolean showTitlebarActions falls back to the default, not the current value", () => {
+    const current = { ...base, showTitlebarActions: true };
+    assert.deepStrictEqual(applySettingsPatch(current, { showTitlebarActions: "yes" }), base);
 });
 
 test("applySettingsPatch: the result is complete even when the current value was partial at runtime", () => {
@@ -108,16 +147,18 @@ test("applySettingsPatch: the result is complete even when the current value was
         root: "C:/work",
         location: "C:/work/sub",
         initGit: true,
+        showTitlebarActions: false,
     });
 });
 
 // --- sameSettings ----------------------------------------------------------
 
-test("sameSettings: compares every key, initGit included", () => {
+test("sameSettings: compares every key, showTitlebarActions included", () => {
     assert.equal(sameSettings(base, { ...base }), true);
     assert.equal(sameSettings(base, { ...base, root: null }), false);
     assert.equal(sameSettings(base, { ...base, location: "C:/work/sub" }), false);
     assert.equal(sameSettings(base, { ...base, initGit: false }), false);
+    assert.equal(sameSettings(base, { ...base, showTitlebarActions: true }), false);
 });
 
 // --- bookkeeping -----------------------------------------------------------
@@ -207,8 +248,23 @@ test("createState: updateSettings writes once and fires Changed", () => {
     state.updateSettings({ initGit: false });
     assert.equal(fired(), 1, "a patch that changes nothing fires nothing");
     state.updateSettings({ root: "C:/work" });
-    assert.deepStrictEqual(state.settings(), { root: "C:/work", location: null, initGit: false });
+    assert.deepStrictEqual(state.settings(), {
+        root: "C:/work",
+        location: null,
+        initGit: false,
+        showTitlebarActions: false,
+    });
     assert.equal(fired(), 2);
+});
+
+test("createState: showTitlebarActions starts false and a true patch fires Changed once", () => {
+    const { state, fired } = testState();
+    assert.equal(state.settings().showTitlebarActions, false);
+    state.updateSettings({ showTitlebarActions: true });
+    assert.equal(state.settings().showTitlebarActions, true);
+    assert.equal(fired(), 1);
+    state.updateSettings({ showTitlebarActions: true });
+    assert.equal(fired(), 1, "a patch that changes nothing fires nothing");
 });
 
 test("createState: updateSettings treats an empty string as unset", () => {

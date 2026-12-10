@@ -4,8 +4,8 @@
 // The server stays the source of truth for sessions and projects; nothing here reads it.
 
 // The shape `settings()` always answers, whatever the store holds.
-const SETTINGS_KEYS = ["root", "location", "initGit"];
-const SETTINGS_DEFAULT = Object.freeze({ root: null, location: null, initGit: true });
+const SETTINGS_KEYS = ["root", "location", "initGit", "showTitlebarActions"];
+const SETTINGS_DEFAULT = Object.freeze({ root: null, location: null, initGit: true, showTitlebarActions: false });
 
 // Stands in for `Changed` when the caller passed no signal and no factory: reads still work.
 const NO_SIGNAL = {
@@ -24,6 +24,7 @@ function settingsDefault() {
         root: SETTINGS_DEFAULT.root,
         location: SETTINGS_DEFAULT.location,
         initGit: SETTINGS_DEFAULT.initGit,
+        showTitlebarActions: SETTINGS_DEFAULT.showTitlebarActions,
     };
 }
 
@@ -41,6 +42,10 @@ function normalizeSettings(raw) {
         root: typeof root === "string" && root !== "" ? root : null,
         location: typeof location === "string" && location !== "" ? location : null,
         initGit: typeof source.initGit === "boolean" ? source.initGit : SETTINGS_DEFAULT.initGit,
+        showTitlebarActions:
+            typeof source.showTitlebarActions === "boolean"
+                ? source.showTitlebarActions
+                : SETTINGS_DEFAULT.showTitlebarActions,
     };
 }
 
@@ -48,7 +53,12 @@ function normalizeSettings(raw) {
 const readSettings = normalizeSettings;
 
 function sameSettings(a, b) {
-    return a.root === b.root && a.location === b.location && a.initGit === b.initGit;
+    return (
+        a.root === b.root &&
+        a.location === b.location &&
+        a.initGit === b.initGit &&
+        a.showTitlebarActions === b.showTitlebarActions
+    );
 }
 
 // Merges a patch over the current settings. A field the patch leaves undefined keeps its current

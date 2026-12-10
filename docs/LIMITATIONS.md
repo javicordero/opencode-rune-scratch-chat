@@ -235,3 +235,23 @@ free name, so the flow owns the retry.
 **What you can do.** Normally nothing: 50 same-day chats with the same first prompt is where the
 error appears, and the next message changes the slug.
 
+## 19. With side tabs the titlebar items also land at the foot of the sidebar
+
+**What happens.** The two titlebar items ("New chat" and "New project") sit at the titlebar's end,
+right after the host's `+`, in a horizontal layout. With the sidebar layout (tabs on the side) the
+host draws them at the foot of the sidebar instead, repeating the two action rows. They are hidden
+by default: `showTitlebarActions` is off, so the vertical layout stays clean. Turning it on
+(Settings > Show quick actions in the titlebar) shows the pills in both placements: horizontal
+after the `+`, vertical at the sidebar's foot with the duplicate.
+
+**Why.** Hiding them only in the vertical layout is not possible with the supported API, so the
+switch is a manual override instead. The host gives the plugin no way to know or react to the
+placement: there is no slot cleanup (`SlotSpec` is only `{id, at, order, render}`, d.ts:7874-7883;
+the only dispose is `ctx.Disposing` at the half level), a layout change does not bump the plugins
+epoch (slots.rs:555-562, redraw.rs:51-56), and `show` receives no placement information
+(slots.rs:568).
+
+**What you can do.** Leave the switch off (the default) to keep the sidebar clean; turn it on if you
+want the titlebar shortcuts in the horizontal layout and accept the duplicate in vertical. The ≡
+menu and the palette carry both actions as well.
+

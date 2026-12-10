@@ -11,7 +11,7 @@ depend on that host and cannot be carried to another one.
 ## 1. How to read this document
 
 - Every text in section 3 comes from `locales/en.json` and `locales/es.json`; the key is what the
-  code passes to `I18n.T`. Both files carry the same 77 keys in the same order.
+  code passes to `I18n.T`. Both files carry the same 81 keys in the same order.
 - Icons (section 4) are host icon names, passed as strings to `ui.icon` or to a host spec.
 - Shortcuts (section 5) are defaults; the user can rebind them in Settings › Shortcuts.
 - Section 7 states when each action is visible.
@@ -21,10 +21,11 @@ depend on that host and cannot be carried to another one.
 | Surface | What it draws | Registered by | Visibility |
 | --- | --- | --- | --- |
 | Sidebar section (`sidebar.section`, order 10) | Two action rows above the session list: "New scratch session" and "New project" | `src/ui.js` (`AddSlot`) | The sidebar exists. In a horizontal layout there is no sidebar. |
+| Titlebar items (`AddTitlebarItem`, ids `new-chat` then `new-project`) | Two pills: "New chat" (`prompt`) and "New project" (`grid-plus`), with the same handlers as the sidebar rows | `src/ui.js` | Hidden by default (`showTitlebarActions` is off). When the switch is on: horizontal, at the titlebar's end after the host's `+`; vertical (side tabs), at the foot of the sidebar, repeating the two sidebar rows. |
 | Composer pill (`AddComposerPill`, id `convert-pill`, order 5) | The "Convert" capsule with `folder-add-left` | `src/ui.js` | The pill's session is the root itself or a folder strictly inside it, and is not busy |
 | ≡ menu (app menubar, items order 10-12) | New scratch session, New project, Convert to Project | `src/menubar.js` (app half) | Always on macOS (`menu: "app"`); on Windows and Linux only File…Help exists (`menu: "file"`) |
 | Command palette (4 commands, group "Scratch Chats", order 10-13) | New, project, convert, settings | `src/commands.js` | Convert is enabled only while its predicate holds |
-| Settings page (`scratch-chat-settings`) | Root path + Show/Change, Init Git switch, two keybind rows | `src/ui.js` (`AddSettingsPage`) | Always |
+| Settings page (`scratch-chat-settings`) | Root path + Show/Change, Init Git switch, titlebar-actions switch (manual override, off by default), two keybind rows | `src/ui.js` (`AddSettingsPage`) | Always |
 | Dialog `start-project` | Name and location fields, path preview, Create project | `src/ui.js` (`AddDialog`) | Opened by sidebar row 2, the ≡ item or the palette command |
 | Dialog `convert` | Source folder, name and location fields, path preview, Convert | `src/ui.js` (`AddDialog`) | Opened by the pill, the ≡ item or the palette command |
 
@@ -64,6 +65,8 @@ Same key in both languages; no text is built in code except numbers and paths.
 | --- | --- | --- | --- |
 | `sidebar.new` | New scratch session | Nueva sesión scratch | Sidebar row 1; ≡ menu item “New” |
 | `sidebar.newProject` | New project | Nuevo proyecto | Sidebar row 2; ≡ menu item “Project” |
+| `titlebar.new` | New chat | Nuevo chat | Titlebar pill "New chat"; at the sidebar's foot in the vertical layout |
+| `titlebar.newProject` | New project | Nuevo proyecto | Titlebar pill "New project"; same placement |
 | `session.convert` | Convert to Project… | Convertir en proyecto… | ≡ menu item; composer pill accessible title |
 | `pill.convert` | Convert | Convertir | Composer pill: visible label |
 
@@ -79,10 +82,15 @@ Same key in both languages; no text is built in code except numbers and paths.
 | `settings.reveal` | Show | Mostrar | Settings page: Show button |
 | `settings.initGit` | Initialize Git in new projects | Inicializar Git en proyectos nuevos | Settings page: switch row title and switch label |
 | `settings.initGit.description` | Runs git init when a new project folder is created. | Ejecuta git init al crear la carpeta de un proyecto nuevo. | Settings page: switch row description |
+| `settings.titlebarActions` | Show quick actions in the titlebar | Mostrar acciones rápidas en la barra de título | Settings page: switch row title and switch label |
+| `settings.titlebarActions.description` | Adds New scratch session and New project beside the + button; in side tabs they sit at the foot of the sidebar. | Añade Nueva sesión scratch y Nuevo proyecto junto al botón +; con pestañas laterales aparecen al pie de la barra lateral. | Settings page: switch row description |
 | `settings.shortcut` | New scratch chat shortcut | Atajo de nuevo chat scratch | Settings page: new-session row title and keybind label |
 | `settings.shortcut.description` | Change it in Settings > Shortcuts. | Cámbialo en Ajustes › Atajos. | Settings page: description of both shortcut rows |
 | `settings.shortcut.unbound` | No shortcut bound | Sin atajo asignado | Settings page: shown in a shortcut row when the keybind cannot be read |
 | `settings.convertShortcut` | Convert to Project shortcut | Atajo de Convertir en proyecto | Settings page: convert row title and keybind label |
+
+`settings.titlebarActions` is a manual override, off by default: hiding the items only in the
+sidebar layout is not possible with the supported API (see [LIMITATIONS](LIMITATIONS.md) §19).
 
 ### 3.4 Start New Project dialog
 
@@ -167,8 +175,8 @@ The dialogs turn a missing key into `errors.network.error` instead of printing t
 
 | Icon name | Where |
 | --- | --- |
-| `prompt` | Sidebar row "New scratch session" |
-| `grid-plus` | Sidebar row "New project" |
+| `prompt` | Sidebar row "New scratch session"; titlebar item "New chat" |
+| `grid-plus` | Sidebar row "New project"; titlebar item "New project" |
 | `folder-add-left` | Composer pill Convert |
 | `folder` | Folder picker button beside the location field (both dialogs) |
 | `comment` | Settings page icon (`AddSettingsPage`) |

@@ -9,6 +9,7 @@ const actions = require("./actions");
 const paths = require("./paths");
 const convertModule = require("./convert");
 const block = require("./section");
+const titlebar = require("./titlebar");
 
 // Style objects every render shares, frozen once (the host decodes a frozen object a single time).
 // The sidebar's native action rows (sidebar.rs `action_row`): 28pt, px-8, gap-8, radius 6, a
@@ -660,6 +661,22 @@ function createUi(ctx, deps) {
             ),
             ui.settingsRow(
                 {
+                    key: "scratch-chat-settings-titlebar-actions",
+                    id: "settings-titlebar-actions",
+                    title: t("settings.titlebarActions"),
+                    description: t("settings.titlebarActions.description"),
+                },
+                ui.switch({
+                    key: "scratch-chat-settings-titlebar-actions-switch",
+                    label: t("settings.titlebarActions"),
+                    checked: current.showTitlebarActions !== false,
+                    onChange: (event) => {
+                        updateSettings({ showTitlebarActions: event.checked === true });
+                    },
+                })
+            ),
+            ui.settingsRow(
+                {
                     key: "scratch-chat-settings-shortcut",
                     id: "settings-shortcut",
                     title: t("settings.shortcut"),
@@ -959,6 +976,34 @@ function createUi(ctx, deps) {
         render: (view) => view.Memo("scratch-chat-section", look(view), () => sectionRows(view)),
     });
 
+    // ---- the titlebar pills ------------------------------------------------------------------
+
+    // Two pills at the titlebar's end (horizontal) or the sidebar's foot (vertical), the same
+    // entry points as the sidebar rows and their exact handlers. The host draws the pill, so the
+    // label is short and `title` carries the full sentence as its accessible name. `show` reads
+    // the setting on every call: turning it off in Settings hides the pills without a reload.
+    ctx.AddTitlebarItem({
+        id: "new-chat",
+        show: () => {
+            if (!titlebar.titlebarVisible(settings())) {
+                return null;
+            }
+            return { label: t("titlebar.new"), title: t("sidebar.new"), icon: "prompt" };
+        },
+        run: openNew,
+    });
+
+    ctx.AddTitlebarItem({
+        id: "new-project",
+        show: () => {
+            if (!titlebar.titlebarVisible(settings())) {
+                return null;
+            }
+            return { label: t("titlebar.newProject"), title: t("sidebar.newProject"), icon: "grid-plus" };
+        },
+        run: openStartProject,
+    });
+
     ctx.AddDialog({
         id: "start-project",
         title: t("dialog.project.title"),
@@ -1024,6 +1069,11 @@ function createUi(ctx, deps) {
         entries: [
             { id: "settings-root", title: t("settings.root"), description: t("settings.change"), keywords: "folder root path reveal change" },
             { id: "settings-init-git", title: t("settings.initGit"), keywords: "git repository init vcs" },
+            {
+                id: "settings-titlebar-actions",
+                title: t("settings.titlebarActions"),
+                keywords: "titlebar pills actions new project",
+            },
             { id: "settings-shortcut", title: t("settings.shortcut"), keywords: "keybind keyboard shortcut hotkey" },
             {
                 id: "settings-convert-shortcut",
