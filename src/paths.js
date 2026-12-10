@@ -146,6 +146,38 @@ function joinPath(dir, name) {
   return trimmedBase + SEP + trimmedLeaf;
 }
 
+// The folder that contains `path`, or "" when there is none (a drive root, a UNC share root,
+// an empty path). The separators written in `path` are kept, so a Windows path stays Windows.
+function parentPath(path) {
+  if (!isPathText(path)) return "";
+  const body = String(path).trim().replace(/[\\/]+$/, "");
+  if (body === "") return "";
+  const segments = body
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter(function (part) {
+      return part !== "";
+    });
+  const drive = /^[a-z]:$/i.test(segments[0] || "");
+  const unc = isTwoSlash(body);
+  const rootCount = drive ? 1 : unc ? 2 : 0;
+  if (segments.length <= rootCount) return "";
+
+  const parent = segments.slice(0, -1);
+  const sep = body.indexOf("\\") >= 0 || body.indexOf("/") < 0 ? "\\" : "/";
+  if (drive) {
+    const rest = parent.slice(1).join(sep);
+    return rest === "" ? parent[0] + sep : parent[0] + sep + rest;
+  }
+  if (unc) {
+    const lead = sep === "/" ? "//" : "\\\\";
+    const share = lead + parent[0] + sep + parent[1];
+    const rest = parent.slice(2).join(sep);
+    return rest === "" ? share : share + sep + rest;
+  }
+  return parent.join(sep);
+}
+
 function validateName(name) {
   if (typeof name !== "string") {
     return { ok: false, code: "name.empty", detail: "name is not a string" };
@@ -193,6 +225,7 @@ module.exports = {
   isInsideRoot: isInsideRoot,
   samePath: samePath,
   joinPath: joinPath,
+  parentPath: parentPath,
   validateName: validateName,
   validateDirectory: validateDirectory,
   RESERVED_WORDS: RESERVED_WORDS,

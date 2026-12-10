@@ -1,7 +1,9 @@
-// Scratch Chat commands: the palette's six entries. Every run is synchronous and hands the work
+// Scratch Chat commands: the palette's four entries. Every run is synchronous and hands the work
 // to `workspaces` or to the UI module; failures come back as codes the toast translates.
 
 "use strict";
+
+const { KEYBINDS } = require("./keybinds");
 
 function register(ctx, deps) {
     const t = deps.t;
@@ -40,7 +42,7 @@ function register(ctx, deps) {
         description: t("command.new.description"),
         group: t("command.group"),
         order: 10,
-        bind: "ctrl+alt+n",
+        bind: KEYBINDS.new,
         run: () => {
             newScratchChat();
         },
@@ -52,6 +54,9 @@ function register(ctx, deps) {
         description: t("command.project.description"),
         group: t("command.group"),
         order: 11,
+        // Ctrl+Alt+Shift+M off macOS, Cmd+Alt+Shift+M on it: free in the host's keymap (mod+alt+p
+        // is DemoPause, mod+alt+b Branch, mod+alt+l Location, mod+alt+o Location select).
+        bind: KEYBINDS.project,
         run: () => {
             deps.ui.openStartProject();
         },
@@ -63,35 +68,13 @@ function register(ctx, deps) {
         description: t("command.convert.description"),
         group: t("command.group"),
         order: 12,
+        // Ctrl+Shift+C off macOS, Cmd+Shift+C on it: mod+alt+c arrives as typed text on Windows
+        // (AltGr is Ctrl+Alt), and mod+shift+c is free outside the browser pane (browser.inspect).
+        bind: KEYBINDS.convert,
         // Synchronous and cheap: the routed session is inside a scratch root and is not working.
         enabled: () => deps.ui.canConvert(),
         run: () => {
             deps.ui.openConvert();
-        },
-    });
-
-    ctx.AddCommand({
-        id: "adopt",
-        title: t("command.adopt.title"),
-        description: t("command.adopt.description"),
-        group: t("command.group"),
-        order: 14,
-        // The settings switch and the routed conversation decide; no row menu to fall back on.
-        enabled: () => deps.ui.canAdopt(),
-        run: () => {
-            deps.ui.openAdopt();
-        },
-    });
-
-    ctx.AddCommand({
-        id: "delete",
-        title: t("command.delete.title"),
-        description: t("command.delete.description"),
-        group: t("command.group"),
-        order: 15,
-        enabled: () => deps.ui.canDelete(),
-        run: () => {
-            deps.ui.openDelete();
         },
     });
 
@@ -102,7 +85,12 @@ function register(ctx, deps) {
         group: t("command.group"),
         order: 13,
         run: () => {
-            Layout.OpenSettings("scratch-chat-settings");
+            try {
+                Layout.OpenSettings("scratch-chat-settings");
+            } catch (e) {
+                // V2's fail-soft: a settings page that cannot open is a toast, never a throw.
+                Toast.Error(errorText("network.error"));
+            }
         },
     });
 }

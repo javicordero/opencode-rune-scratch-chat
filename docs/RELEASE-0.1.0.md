@@ -59,6 +59,5 @@ The full list is in [LIMITATIONS.md](LIMITATIONS.md). In short:
 - 33/33 checks against an isolated server (`scripts/validate.ps1 -WithServer`), on a private port
   and database under the temp folder.
 
-The sidebar rows have windowed screenshots (`docs/screenshots/15-actions-*.png`) and the dialogs show
-without subtitles (`12-dialog-project.png`); **Convert** still has none, since the harness drives no
-dialog. Manual test pending by maintainer: Convert to Project, Adopt and Delete.
+The windowed screenshots live in `docs/screenshots/` (see its index); the dialogs show without
+subtitles. Manual test pending by maintainer: Convert to Project, Adopt and Delete.

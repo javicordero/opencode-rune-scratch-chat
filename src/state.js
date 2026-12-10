@@ -1,14 +1,11 @@
-// Preferences and retry bookkeeping in two global `Store.Value`s (ARCH §4.5), named in
+// Preferences and project bookkeeping in two global `Store.Value`s (ARCH §4.5), named in
 // `plugin.toml`: `settings` holds what the settings page writes, `bookkeeping` the projects
-// already renamed to "Scratch Chats" and the folders a locked delete left behind for a retry.
+// already renamed to "Scratch Chats".
 // The server stays the source of truth for sessions and projects; nothing here reads it.
 
 // The shape `settings()` always answers, whatever the store holds.
-const SETTINGS_KEYS = ["root", "showActions", "location"];
-const SETTINGS_DEFAULT = Object.freeze({ root: null, showActions: true, location: null });
-
-// A locked folder is worth retrying; a list this long is a bug, not a queue. The oldest go first.
-const PENDING_DELETES_LIMIT = 100;
+const SETTINGS_KEYS = ["root", "location", "initGit"];
+const SETTINGS_DEFAULT = Object.freeze({ root: null, location: null, initGit: true });
 
 // Stands in for `Changed` when the caller passed no signal and no factory: reads still work.
 const NO_SIGNAL = {
@@ -25,36 +22,54 @@ const NO_SIGNAL = {
 function settingsDefault() {
     return {
         root: SETTINGS_DEFAULT.root,
-        showActions: SETTINGS_DEFAULT.showActions,
         location: SETTINGS_DEFAULT.location,
+        initGit: SETTINGS_DEFAULT.initGit,
     };
 }
 
 function bookkeepingDefault() {
-    return { renamed: [], pendingDeletes: [] };
+    return { renamed: [] };
 }
 
-// A stored settings object (old, partial or absent) as the complete shape callers rely on.
-function readSettings(raw) {
+// A stored settings object (old, partial, absent or of the wrong type) as the complete shape
+// callers rely on. Empty strings count as unset, so a cleared field never becomes a root.
+function normalizeSettings(raw) {
     const source = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     const root = source.root;
     const location = source.location;
     return {
         root: typeof root === "string" && root !== "" ? root : null,
-        showActions: typeof source.showActions === "boolean" ? source.showActions : SETTINGS_DEFAULT.showActions,
         location: typeof location === "string" && location !== "" ? location : null,
+        initGit: typeof source.initGit === "boolean" ? source.initGit : SETTINGS_DEFAULT.initGit,
     };
 }
 
+// Rune's name for the same pure read; kept because the store and the ported callers use it.
+const readSettings = normalizeSettings;
+
 function sameSettings(a, b) {
-    return (
-        a.root === b.root &&
-        a.showActions === b.showActions &&
-        a.location === b.location
-    );
+    return a.root === b.root && a.location === b.location && a.initGit === b.initGit;
 }
 
-// The string entries of a stored list, dropping anything else.
+// Merges a patch over the current settings. A field the patch leaves undefined keeps its current
+// value; the result is normalized again, so a malformed patch value falls back to the base
+// defaults rather than to whatever the store happened to hold.
+function applySettingsPatch(current, patch) {
+    const base = normalizeSettings(current);
+    const given = patch !== null && typeof patch === "object" && !Array.isArray(patch) ? patch : {};
+    const merged = {};
+    for (const key of SETTINGS_KEYS) {
+        merged[key] = base[key];
+    }
+    for (const key of SETTINGS_KEYS) {
+        if (given[key] !== undefined) {
+            merged[key] = given[key];
+        }
+    }
+    return normalizeSettings(merged);
+}
+
+// The string entries of a stored list, dropping anything else (and empty strings).
 function readStrings(raw) {
     const out = [];
     if (!Array.isArray(raw)) {
@@ -68,17 +83,16 @@ function readStrings(raw) {
     return out;
 }
 
-// A stored bookkeeping object as fresh arrays, so callers may mutate what they get back.
-function readBookkeeping(raw) {
+// A stored bookkeeping object as a fresh array, so callers may mutate what they get back.
+function normalizeBookkeeping(raw) {
     const source = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    const pending = readStrings(source.pendingDeletes);
-    const kept =
-        pending.length > PENDING_DELETES_LIMIT ? pending.slice(pending.length - PENDING_DELETES_LIMIT) : pending;
     return {
         renamed: readStrings(source.renamed),
-        pendingDeletes: kept,
     };
 }
+
+// Rune's name for the same pure read; kept because the store uses it.
+const readBookkeeping = normalizeBookkeeping;
 
 function sameList(a, b) {
     if (a.length !== b.length) {
@@ -90,6 +104,19 @@ function sameList(a, b) {
         }
     }
     return true;
+}
+
+function sameBookkeeping(a, b) {
+    return sameList(a.renamed, b.renamed);
+}
+
+// Idempotent: an already marked project (or an empty id) answers the normalized state unchanged.
+function addRenamedProject(state, projectId) {
+    const current = normalizeBookkeeping(state);
+    if (typeof projectId !== "string" || projectId === "" || current.renamed.indexOf(projectId) !== -1) {
+        return current;
+    }
+    return { renamed: current.renamed.concat(projectId) };
 }
 
 function createState(deps) {
@@ -107,24 +134,14 @@ function createState(deps) {
     // Always the complete shape: a store written by an older version, or cleared, still answers
     // every key. A new object each call, so no caller can write through to the store.
     function settings() {
-        return readSettings(settingsStore.Get());
+        return normalizeSettings(settingsStore.Get());
     }
 
     // Merges `patch` over what is stored and saves it; a patch that changes nothing writes
     // nothing and fires nothing.
     function updateSettings(patch) {
-        const current = readSettings(settingsStore.Get());
-        const given = patch !== null && typeof patch === "object" && !Array.isArray(patch) ? patch : {};
-        const merged = {};
-        for (const key of SETTINGS_KEYS) {
-            merged[key] = current[key];
-        }
-        for (const key of SETTINGS_KEYS) {
-            if (given[key] !== undefined) {
-                merged[key] = given[key];
-            }
-        }
-        const next = readSettings(merged);
+        const current = normalizeSettings(settingsStore.Get());
+        const next = applySettingsPatch(current, patch);
         if (sameSettings(current, next)) {
             return;
         }
@@ -134,63 +151,21 @@ function createState(deps) {
 
     // Saves bookkeeping when it really changed; answers whether it wrote.
     function saveBookkeeping(next) {
-        const current = readBookkeeping(bookkeepingStore.Get());
-        if (sameList(current.renamed, next.renamed) && sameList(current.pendingDeletes, next.pendingDeletes)) {
+        const current = normalizeBookkeeping(bookkeepingStore.Get());
+        if (sameBookkeeping(current, next)) {
             return false;
         }
-        bookkeepingStore.Set({ renamed: next.renamed, pendingDeletes: next.pendingDeletes });
+        bookkeepingStore.Set({ renamed: next.renamed });
         return true;
     }
 
     function renamedProjectIds() {
-        return readBookkeeping(bookkeepingStore.Get()).renamed;
+        return normalizeBookkeeping(bookkeepingStore.Get()).renamed;
     }
 
     // Idempotent: a project already marked writes nothing.
     function markRenamed(projectId) {
-        if (typeof projectId !== "string" || projectId === "") {
-            return;
-        }
-        const next = readBookkeeping(bookkeepingStore.Get());
-        if (next.renamed.indexOf(projectId) !== -1) {
-            return;
-        }
-        next.renamed.push(projectId);
-        saveBookkeeping(next);
-    }
-
-    function pendingDeletes() {
-        return readBookkeeping(bookkeepingStore.Get()).pendingDeletes;
-    }
-
-    // Newest last; adding a folder already listed moves it to the end rather than duplicating it.
-    function addPendingDelete(directory) {
-        if (typeof directory !== "string" || directory === "") {
-            return;
-        }
-        const next = readBookkeeping(bookkeepingStore.Get());
-        const at = next.pendingDeletes.indexOf(directory);
-        if (at !== -1) {
-            next.pendingDeletes.splice(at, 1);
-        }
-        next.pendingDeletes.push(directory);
-        while (next.pendingDeletes.length > PENDING_DELETES_LIMIT) {
-            next.pendingDeletes.shift();
-        }
-        saveBookkeeping(next);
-    }
-
-    function clearPendingDelete(directory) {
-        if (typeof directory !== "string" || directory === "") {
-            return;
-        }
-        const next = readBookkeeping(bookkeepingStore.Get());
-        const at = next.pendingDeletes.indexOf(directory);
-        if (at === -1) {
-            return;
-        }
-        next.pendingDeletes.splice(at, 1);
-        saveBookkeeping(next);
+        saveBookkeeping(addRenamedProject(normalizeBookkeeping(bookkeepingStore.Get()), projectId));
     }
 
     return {
@@ -199,10 +174,16 @@ function createState(deps) {
         Changed: Changed,
         renamedProjectIds: renamedProjectIds,
         markRenamed: markRenamed,
-        pendingDeletes: pendingDeletes,
-        addPendingDelete: addPendingDelete,
-        clearPendingDelete: clearPendingDelete,
     };
 }
 
-module.exports = { createState };
+module.exports = {
+    createState,
+    normalizeSettings,
+    readSettings,
+    applySettingsPatch,
+    sameSettings,
+    normalizeBookkeeping,
+    sameBookkeeping,
+    addRenamedProject,
+};

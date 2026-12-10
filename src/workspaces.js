@@ -10,7 +10,6 @@ const MAX_NAME_ATTEMPTS = 50;
 
 function createWorkspaces(deps) {
   const options = deps || {};
-  const sdk = options.sdk;
   const fs = options.fs;
   const state = options.state;
   const Layout = options.Layout;
@@ -54,23 +53,6 @@ function createWorkspaces(deps) {
     return spec;
   }
 
-  // The directory the server reports for a session Result; tolerant of the shapes the API uses.
-  function reportedDirectory(result) {
-    if (!result || result.ok !== true || !result.value) return null;
-    const v = result.value;
-    if (typeof v !== "object") return null;
-    const candidates = [
-      v.directory,
-      v.location && v.location.directory,
-      v.path && v.path.directory,
-      v.workspace && v.workspace.directory,
-    ];
-    for (const candidate of candidates) {
-      if (typeof candidate === "string" && candidate.length > 0) return candidate;
-    }
-    return null;
-  }
-
   // Picks the first free "<YYYY-MM-DD>-<slug>" folder under root, probing the disk per candidate.
   async function pickDirectory(root, text) {
     const seed = typeof text === "string" ? text : "";
@@ -97,22 +79,23 @@ function createWorkspaces(deps) {
     return { ok: false, code: "name.exists" };
   }
 
+  // One root check at a time: a second caller joins the run already in flight instead of
+  // racing it (two git inits on the same folder, one persist overwriting the other).
+  let rootInFlight = null;
+
   // Resolves the root (settings or default), creates it, and guarantees a repository in it.
-  async function ensureRoot() {
+  async function ensureRootOnce() {
     let root = null;
     try {
       const settings = safeSettings();
       if (settings && typeof settings.root === "string" && settings.root) root = settings.root;
 
+      // Only the default root is persisted; an explicit one is the user's own value.
+      const fromDefault = !root;
       if (!root) {
         const base = await fs.localAppData();
         if (!base) return { ok: false, code: "root.unavailable" };
         root = paths.joinPath(base, "Scratch Chat");
-        try {
-          state.updateSettings({ root });
-        } catch (e) {
-          // Persisting is best effort; the resolved root still works for this call.
-        }
       }
 
       let existed = true;
@@ -123,32 +106,59 @@ function createWorkspaces(deps) {
       }
 
       const made = failure(await fs.mkdirs(root), "path.notWritable");
-      if (made) return made;
+      if (made) return { ok: false, code: made.code || "path.notWritable", detail: root };
       const created = !existed;
+      // Persist the default only after the folder exists: a failed mkdir must not leave a
+      // stored root that later runs trust. Best effort; the root still works for this call.
+      if (fromDefault) {
+        try {
+          state.updateSettings({ root });
+        } catch (e) {
+          // Ignored on purpose.
+        }
+      }
       // Only a root that exists is worth remembering for the synchronous entry points.
       lastRoot = root;
 
-      let git = false;
+      // The root needs its own .git: isGitRepo alone also accepts an ancestor repository,
+      // which would leave the root without one and group its chats under another project.
+      let hasGit = false;
       try {
-        git = await fs.isGitRepo(root);
+        hasGit = await fs.exists(paths.joinPath(root, ".git"));
       } catch (e) {
-        git = false;
+        hasGit = false;
       }
-      if (!git) {
+
+      let git = hasGit;
+      if (!hasGit) {
         const init = failure(await fs.gitInit(root), "git.failed");
-        if (init) return init;
+        if (init) return { ok: false, code: init.code || "git.failed", detail: root };
+        // Keep the post-init verification: trust the disk, not the init call.
         try {
           git = await fs.isGitRepo(root);
         } catch (e) {
           git = false;
         }
-        if (!git) return { ok: false, code: "git.failed" };
+        if (!git) return { ok: false, code: "git.failed", detail: root };
       }
 
       return { ok: true, value: { root, created, git } };
     } catch (e) {
-      return { ok: false, code: "path.notWritable", detail: e && String(e) };
+      return { ok: false, code: "path.notWritable", detail: root || (e && String(e)) };
     }
+  }
+
+  // Single-flight wrapper: every concurrent caller shares one execution of ensureRootOnce.
+  function ensureRoot() {
+    if (rootInFlight) return rootInFlight;
+    const run = ensureRootOnce();
+    rootInFlight = run;
+    const clear = function () {
+      if (rootInFlight === run) rootInFlight = null;
+    };
+    // Both arms: a rejection must clear the slot without becoming an unhandled rejection.
+    void run.then(clear, clear);
+    return run;
   }
 
   // Creates a conversation folder and opens the native draft in it. No session, no files.
@@ -176,114 +186,6 @@ function createWorkspaces(deps) {
       return { ok: true, value: { directory, sessionId: null } };
     } catch (e) {
       return { ok: false, code: "path.notWritable", detail: e && String(e) };
-    }
-  }
-
-  // Moves a session that lives at the root itself into a fresh subfolder of the root.
-  async function adopt(session) {
-    try {
-      const provided = session && typeof session === "object" ? session : null;
-      const ensured = await ensureRoot();
-      if (!ensured.ok) return ensured;
-      const root = ensured.value.root;
-      const live = provided && Sessions && typeof Sessions.Get === "function"
-        ? Sessions.Get(provided.id) || provided
-        : provided;
-      if (!live || typeof live.id !== "string" || live.id.length === 0) {
-        return { ok: false, code: "adopted.nothing" };
-      }
-      if (typeof live.directory !== "string" || !paths.samePath(root, live.directory)) {
-        return { ok: false, code: "adopted.nothing" };
-      }
-      if (live.busy) return { ok: false, code: "adopted.nothing" };
-
-      const picked = await pickDirectory(root, typeof live.title === "string" ? live.title : "");
-      if (!picked.ok) return picked;
-      const directory = picked.value;
-
-      const made = failure(await fs.mkdirs(directory), "path.notWritable");
-      if (made) return made;
-
-      const moved = failure(await sdk.moveSession(live.id, directory), "move.failed");
-      if (moved) return moved;
-
-      // Trust the server's answer, never the request we sent.
-      const check = await sdk.getSession(live.id);
-      const reported = reportedDirectory(check);
-      if (!reported || !paths.samePath(reported, directory)) {
-        const detail = check && check.ok === false
-          ? "getSession failed: " + (check.code || "") + " " + (check.detail || "")
-          : "session reports " + (reported || "no directory");
-        // Keep the new folder: the session may already point at it.
-        return { ok: false, code: "move.failed", detail };
-      }
-
-      return { ok: true, value: { directory } };
-    } catch (e) {
-      return { ok: false, code: "move.failed", detail: e && String(e) };
-    }
-  }
-
-  // Deletes a conversation's session and folder. Never outside the root, never the root.
-  async function remove(sessionId, directory) {
-    try {
-      const ensured = await ensureRoot();
-      if (!ensured.ok) return ensured;
-      const root = ensured.value.root;
-
-      if (typeof directory !== "string" || directory.length === 0) {
-        return { ok: false, code: "path.notAbsolute" };
-      }
-      if (!paths.isInsideRoot(root, directory) || paths.samePath(root, directory)) {
-        return { ok: false, code: "path.notAbsolute" };
-      }
-
-      if (typeof sessionId === "string" && sessionId.length > 0) {
-        let live = null;
-        if (Sessions && typeof Sessions.Get === "function") {
-          try {
-            live = Sessions.Get(sessionId);
-          } catch (e) {
-            live = null;
-          }
-        }
-        if (live && live.busy) return { ok: false, code: "session.busy" };
-
-        const deleted = await sdk.deleteSession(sessionId);
-        if (deleted && deleted.ok === false && deleted.code !== "session.notFound") {
-          // Touching nothing keeps the folder and the session consistent for a retry.
-          return { ok: false, code: deleted.code || "delete.failed", detail: deleted.detail };
-        }
-
-        // Best effort: a location that stays loaded only means the folder stays locked.
-        try {
-          await sdk.unloadLocation(directory);
-        } catch (e) {
-          // Ignored on purpose.
-        }
-      }
-
-      const removed = await fs.removeTree(directory);
-      if (removed && removed.ok === false) {
-        if (removed.code === "delete.locked") {
-          try {
-            state.addPendingDelete(directory);
-          } catch (e) {
-            // Bookkeeping is best effort.
-          }
-          return { ok: false, code: "delete.locked", detail: removed.detail };
-        }
-        return { ok: false, code: removed.code || "delete.failed", detail: removed.detail };
-      }
-
-      try {
-        state.clearPendingDelete(directory);
-      } catch (e) {
-        // Bookkeeping is best effort.
-      }
-      return { ok: true, value: null };
-    } catch (e) {
-      return { ok: false, code: "delete.failed", detail: e && String(e) };
     }
   }
 
@@ -344,7 +246,7 @@ function createWorkspaces(deps) {
     }
   }
 
-  return { ensureRoot, newScratchChat, adopt, remove, open, list };
+  return { ensureRoot, newScratchChat, open, list };
 }
 
 module.exports = { createWorkspaces };

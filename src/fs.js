@@ -9,6 +9,10 @@
 // space (our root is "Scratch Chat"). Split arguments keep the quoted path whole.
 //
 // The host quotes each argument, so paths are validated here but not quoted.
+// Every path is absolute: callers only work with real locations, and a relative
+// one would silently resolve against whatever cwd cmd.exe or robocopy inherits.
+
+const paths = require("./paths.js");
 
 const PLATFORM =
   typeof process !== "undefined" && process && process.platform
@@ -24,6 +28,9 @@ const GIT_TIMEOUT = 120;
 // Characters cmd.exe would expand, split on or treat as a redirection.
 const UNSAFE_PATH = /["%&|^<>\r\n\u0000]/;
 
+// Drive (C:\ or C:/) or UNC (\\server). "C:foo" is drive-relative, not absolute.
+const ABSOLUTE_PATH = /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/;
+
 function checkPath(path) {
   if (typeof path !== "string" || path === "") {
     return { ok: false, code: "path.illegal", detail: "path must be a non-empty string" };
@@ -36,6 +43,30 @@ function checkPath(path) {
     };
   }
   return { ok: true, value: path };
+}
+
+// checkPath plus the absolute requirement: cmd.exe and robocopy must never see a
+// relative path, and the metacara rejection stays exactly as it was.
+function checkAbsolute(path) {
+  const checked = checkPath(path);
+  if (!checked.ok) return checked;
+  if (!ABSOLUTE_PATH.test(checked.value)) {
+    return {
+      ok: false,
+      code: "path.notAbsolute",
+      detail: "path is not absolute: " + checked.value,
+    };
+  }
+  return checked;
+}
+
+// The volume root of an absolute path: "C:\\" for a drive, "\\\\server\\share" for a UNC
+// share. Used to refuse deleting the whole volume.
+function volumeRoot(path) {
+  if (/^[A-Za-z]:/.test(path)) return path.slice(0, 2) + "\\";
+  const unc = /^[\\/]{2}([^\\/]+)[\\/]+([^\\/]+)/.exec(path);
+  if (unc) return "\\\\" + unc[1] + "\\" + unc[2];
+  return null;
 }
 
 function outputText(out) {
@@ -142,7 +173,7 @@ function createFs(Process) {
   }
 
   async function exists(path) {
-    const checked = checkPath(path);
+    const checked = checkAbsolute(path);
     if (!checked.ok) return false;
     const out = await exec({
       program: "cmd.exe",
@@ -154,7 +185,7 @@ function createFs(Process) {
 
   async function isDirectory(path) {
     const stripped = typeof path === "string" ? path.replace(/[\\/]+$/, "") : path;
-    const checked = checkPath(stripped);
+    const checked = checkAbsolute(stripped);
     if (!checked.ok) return false;
     // A trailing separator is what makes `if exist` answer for a folder only.
     const out = await exec({
@@ -165,8 +196,23 @@ function createFs(Process) {
     return !!out && out.code === 0 && String(out.stdout || "").trim() === "1";
   }
 
+  // An existing directory with no entries at all (hidden ones included, hence /a).
+  // A file, a missing path or an unreadable one reads as false: only a folder that
+  // can hold a copy is "empty".
+  async function isEmpty(directory) {
+    const checked = checkAbsolute(directory);
+    if (!checked.ok) return false;
+    if (!(await isDirectory(checked.value))) return false;
+    const out = await exec({
+      program: "cmd.exe",
+      args: ["/c", "dir", "/b", "/a", checked.value],
+      timeout: CMD_TIMEOUT,
+    });
+    return !!out && out.code === 0 && String(out.stdout || "").trim() === "";
+  }
+
   async function mkdirs(path) {
-    const checked = checkPath(path);
+    const checked = checkAbsolute(path);
     if (!checked.ok) return checked;
     if (await exists(path)) {
       if (await isDirectory(path)) return { ok: true, value: undefined };
@@ -190,8 +236,18 @@ function createFs(Process) {
   }
 
   async function removeTree(path) {
-    const checked = checkPath(path);
+    const checked = checkAbsolute(path);
     if (!checked.ok) return checked;
+    // Never `rd /s /q C:\` (or a whole UNC share): the plugin only deletes folders it owns.
+    // paths.samePath resolves "." and "..", so "C:\\folder\\.." is caught too.
+    const root = volumeRoot(checked.value);
+    if (root && paths.samePath(root, checked.value)) {
+      return {
+        ok: false,
+        code: "delete.failed",
+        detail: "refusing to remove a filesystem root: " + checked.value,
+      };
+    }
     if (!(await exists(path))) return { ok: true, value: undefined };
     const out = await exec({
       program: "cmd.exe",
@@ -208,10 +264,22 @@ function createFs(Process) {
 
   async function copyTree(src, dst) {
     // Robocopy takes paths as arguments, so no shell quoting; validation still applies.
-    const from = checkPath(src);
+    const from = checkAbsolute(src);
     if (!from.ok) return from;
-    const to = checkPath(dst);
+    const to = checkAbsolute(dst);
     if (!to.ok) return to;
+    // Robocopy /E merges into an existing tree and would overwrite same-named files, so
+    // the destination must be missing or an empty directory. /XN /XO /XC below make it
+    // skip any file already there instead of replacing it. Residual race: a file created
+    // between these guards and robocopy is still skipped, never overwritten.
+    if (await exists(to.value)) {
+      if (!(await isDirectory(to.value))) {
+        return { ok: false, code: "path.notDirectory", detail: to.value + " is not a directory" };
+      }
+      if (!(await isEmpty(to.value))) {
+        return { ok: false, code: "target.exists", detail: to.value + " already exists and is not empty" };
+      }
+    }
     const out = await exec({
       program: "robocopy",
       args: [
@@ -221,6 +289,9 @@ function createFs(Process) {
         "/COPY:DAT",
         "/R:2",
         "/W:1",
+        "/XN",
+        "/XO",
+        "/XC",
         "/NFL",
         "/NDL",
         "/NJH",
@@ -247,31 +318,49 @@ function createFs(Process) {
     };
   }
 
+  function gitMissing(out) {
+    const error = out && out.error ? String(out.error) : "";
+    return error && /not found|enoent|no such file/i.test(error) ? error : "";
+  }
+
   async function gitInit(dir) {
-    const checked = checkPath(dir);
+    const checked = checkAbsolute(dir);
     if (!checked.ok) return checked;
-    const out = await exec({
+    let out = await exec({
       program: "git",
-      args: ["init"],
+      args: ["init", "-b", "main"],
       cwd: checked.value,
       timeout: GIT_TIMEOUT,
     });
-    const error = out && out.error ? String(out.error) : "";
-    if (error && /not found|enoent|no such file/i.test(error)) {
-      return { ok: false, code: "git.missing", detail: error };
+    const missing = gitMissing(out);
+    if (missing) return { ok: false, code: "git.missing", detail: missing };
+    // Git older than 2.28 has no -b: it prints its usage and exits 129. Retry the
+    // plain command once so an old git still gets a repository (on its default branch).
+    if ((!out || out.code !== 0) && /unknown (switch|option)|usage: git init|invalid option/i.test(outputText(out))) {
+      out = await exec({
+        program: "git",
+        args: ["init"],
+        cwd: checked.value,
+        timeout: GIT_TIMEOUT,
+      });
+      const retryMissing = gitMissing(out);
+      if (retryMissing) return { ok: false, code: "git.missing", detail: retryMissing };
     }
     if (!out || out.code !== 0) {
       return {
         ok: false,
         code: "git.failed",
-        detail: error || outputText(out) || "git init did not exit cleanly",
+        detail:
+          (out && out.error ? String(out.error) : "") ||
+          outputText(out) ||
+          "git init did not exit cleanly",
       };
     }
     return { ok: true, value: undefined };
   }
 
   async function isGitRepo(dir) {
-    const checked = checkPath(dir);
+    const checked = checkAbsolute(dir);
     if (!checked.ok) return false;
     const out = await exec({
       program: "git",
@@ -285,6 +374,7 @@ function createFs(Process) {
     localAppData: localAppData,
     exists: exists,
     isDirectory: isDirectory,
+    isEmpty: isEmpty,
     mkdirs: mkdirs,
     removeTree: removeTree,
     copyTree: copyTree,

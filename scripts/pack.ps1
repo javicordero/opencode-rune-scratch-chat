@@ -4,9 +4,10 @@
     Builds the redistributable archive for Scratch Chat.
 
 .DESCRIPTION
-    Writes dist\scratch-chat-<version>.zip with exactly what the plugin needs at runtime:
-    plugin.toml, init.js, src\, locales\, LICENSE and README.md. docs\, test\, types\,
-    scripts\ and .git are never included.
+    Writes dist\scratch-chat-<version>.zip with everything needed to install and use the plugin:
+    plugin.toml, init.js, app.js, src\, locales\, icons\ when present, LICENSE, README.md,
+    README.es.md and scripts\install.ps1. test\, docs\, types\, the other scripts (pack, validate,
+    uninstall), dist\, node_modules and screenshots are never included.
 
     Entries are written in a fixed order with a fixed timestamp, so the same tree produces
     the same archive.
@@ -85,6 +86,7 @@ $distDir = Split-Path -Parent $outputPath
 $files = New-Object System.Collections.Generic.List[string]
 $files.Add("plugin.toml")
 $files.Add("init.js")
+$files.Add("app.js")
 foreach ($dir in @("src", "locales")) {
     $full = Join-Path $sourceRoot $dir
     if (-not (Test-Path -LiteralPath $full -PathType Container)) {
@@ -96,8 +98,20 @@ foreach ($dir in @("src", "locales")) {
         $files.Add(($relative -replace '\\', '/'))
     }
 }
+
+# icons\ is optional: install.ps1 copies it when present and the loader reads its SVGs.
+$iconsDir = Join-Path $sourceRoot "icons"
+if (Test-Path -LiteralPath $iconsDir -PathType Container) {
+    Get-ChildItem -LiteralPath $iconsDir -Recurse -File | ForEach-Object {
+        $relative = $_.FullName.Substring($sourceRoot.Length)
+        $files.Add(($relative -replace '\\', '/'))
+    }
+}
+
 $files.Add("LICENSE")
 $files.Add("README.md")
+$files.Add("README.es.md")
+$files.Add("scripts/install.ps1")
 
 foreach ($relative in $files) {
     $full = Join-Path $sourceRoot ($relative -replace '/', '\')
@@ -202,7 +216,9 @@ if (-not $sameSet) {
 }
 $forbidden = @($names | Where-Object {
     ($_ -like "docs/*") -or ($_ -like "test/*") -or ($_ -like "types/*") -or
-    ($_ -like "scripts/*") -or ($_ -like "dist/*") -or ($_ -like ".git/*") -or ($_ -like "*.log")
+    (($_ -like "scripts/*") -and ($_ -cne "scripts/install.ps1")) -or
+    ($_ -like "node_modules/*") -or ($_ -like "*/node_modules/*") -or
+    ($_ -like "dist/*") -or ($_ -like ".git/*") -or ($_ -like "*.log")
 })
 if ($forbidden.Count -gt 0) {
     Write-Host ("error: forbidden entries: " + ($forbidden -join ", "))

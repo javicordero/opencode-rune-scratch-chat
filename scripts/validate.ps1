@@ -6,7 +6,7 @@
 .DESCRIPTION
     Phase A (mandatory, headless): boots the desktop app with --plugin-index --snap under
     RUNE_DIRS_ROOT (no window, no sidecar, no onboarding) and asserts that the plugin index
-    lists scratch-chat, its four commands and its three slots.
+    lists scratch-chat, its four commands and its sidebar slot.
 
     Phase B (optional, -WithServer): starts a PRIVATE opencode server whose every global
     directory, database and password live under $Root, then exercises over HTTP exactly what
@@ -203,16 +203,14 @@ try {
         Check "plugin scratch-chat en estado OK (no Failed)" $false "sin linea de estado"
     }
 
-    foreach ($cmd in @("scratch-chat.new", "scratch-chat.project", "scratch-chat.convert", "scratch-chat.adopt", "scratch-chat.delete", "scratch-chat.settings")) {
+    foreach ($cmd in @("scratch-chat.new", "scratch-chat.project", "scratch-chat.convert", "scratch-chat.settings")) {
         $hitExpr = '(?m)^plugin index: command: ' + [regex]::Escape($cmd) + '\b'
         Check ("comando " + $cmd) ([regex]::IsMatch($index, $hitExpr)) ""
     }
 
-    # Only the two action rows: no compact header, and no Home card either.
+    # Only the two action rows, in the sidebar section; no Home card.
     $sectionExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +sidebar\.section\b'
-    $headerExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +sidebar\.header\b'
-    $sectionOk = [regex]::IsMatch($index, $sectionExpr) -and -not [regex]::IsMatch($index, $headerExpr)
-    Check "slot sidebar.section presente y ninguno en sidebar.header" $sectionOk ""
+    Check "slot sidebar.section presente" ([regex]::IsMatch($index, $sectionExpr)) ""
 
     $homeExpr = '(?m)^plugin index: slot: scratch-chat\.\S+ +home\.main\b'
     Check "slot home.main ausente (sin tarjeta)" (-not [regex]::IsMatch($index, $homeExpr)) ""

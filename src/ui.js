@@ -1,12 +1,13 @@
-// Scratch Chat UI: the sidebar button and list, the Home card, the settings page and the two
-// dialogs (Start New Project, Convert to Project). Renders are synchronous and read cached state;
-// every write goes through `task.spawn` and comes back as a Result the view translates.
+// Scratch Chat UI: the sidebar's two rows, the settings page and the two dialogs (Start New
+// Project, Convert to Project). Renders are synchronous and read cached state; every write goes
+// through `task.spawn` and comes back as a Result the view translates.
 
 "use strict";
 
 const ui = require("@opencode/ui");
 const actions = require("./actions");
 const paths = require("./paths");
+const convertModule = require("./convert");
 const block = require("./section");
 
 // Style objects every render shares, frozen once (the host decodes a frozen object a single time).
@@ -63,13 +64,6 @@ function idleCheck() {
     return { kind: "idle" };
 }
 
-function folderName(directory) {
-    const parts = String(directory || "").split(/[\\/]+/).filter(function (part) {
-        return part.length > 0;
-    });
-    return parts.length > 0 ? parts[parts.length - 1] : String(directory || "");
-}
-
 function createUi(ctx, deps) {
     const t = deps.t;
     const state = deps.state;
@@ -102,6 +96,8 @@ function createUi(ctx, deps) {
 
     const project = { check: idleCheck(), busy: false, seq: 0, timer: null };
     const converting = { sessionId: "", from: "", check: idleCheck(), busy: false, seq: 0, timer: null };
+    // Set while the dialog fills its own fields: their Changed handlers must not validate half-typed state.
+    let priming = false;
 
     // A missing key comes back as the key itself (I18n's last fallback): show a known error instead.
     function errorText(code) {
@@ -167,17 +163,7 @@ function createUi(ctx, deps) {
     }
 
     function canConvert() {
-        const session = routedSession();
-        return !!session && !session.busy && isScratch(session);
-    }
-
-    // The two palette actions, switched by the settings page; the predicates live in actions.js.
-    function canAdopt() {
-        return actions.canAdopt(routedSession(), rootPath(), settings().showActions);
-    }
-
-    function canDelete() {
-        return actions.canDelete(routedSession(), rootPath(), settings().showActions);
+        return actions.canConvert(routedSession(), rootPath());
     }
 
     // ---- actions that leave the render -------------------------------------------------------
@@ -216,7 +202,7 @@ function createUi(ctx, deps) {
         });
     }
 
-    function fillDefaultLocation(editor) {
+    function fillDefaultLocation(editor, guard) {
         task.spawn(async () => {
             let fallback = null;
             try {
@@ -231,7 +217,72 @@ function createUi(ctx, deps) {
             if (editor.Text().trim() !== "") {
                 return;
             }
+            // A dialog with a root of its own drops a default it would refuse (Convert).
+            if (typeof guard === "function" && guard(fallback) !== true) {
+                return;
+            }
             editor.SetText(fallback);
+        });
+    }
+
+    // A saved parent folder that can host a project: valid, and neither the scratch root nor a
+    // folder inside it (V2 dialog-model.usableProjectLocation). The root's parent is proposed
+    // instead; a root with no parent (a drive or share root) leaves nothing.
+    function usableProjectLocation(saved, root) {
+        const text = typeof saved === "string" ? saved.trim() : "";
+        const base = typeof root === "string" ? root.trim() : "";
+        const usable =
+            text !== "" &&
+            paths.validateDirectory(text).ok &&
+            (base === "" || (!paths.samePath(base, text) && !paths.isInsideRoot(base, text)));
+        if (usable) {
+            return text;
+        }
+        if (base === "" || !paths.validateDirectory(base).ok) {
+            return "";
+        }
+        const parent = paths.parentPath(base);
+        if (parent === "" || paths.samePath(base, parent) || paths.isInsideRoot(base, parent)) {
+            return "";
+        }
+        return parent;
+    }
+
+    // The Convert dialog's location seed (V2 dialog-model.projectDialogSeed): the usable parent,
+    // unless parent + name would rebuild the root - then the dialog opens empty instead of on a
+    // path the flow refuses. `rejected` tells "open empty" apart from "no root-based answer".
+    function convertSeed(saved, root, name) {
+        const base = typeof root === "string" ? root.trim() : "";
+        const location = usableProjectLocation(saved, base);
+        if (location === "" || base === "") {
+            return { location: location, rejected: false };
+        }
+        const target = paths.joinPath(location, name);
+        if (paths.samePath(base, target) || paths.isInsideRoot(base, target)) {
+            return { location: "", rejected: true };
+        }
+        return { location: location, rejected: false };
+    }
+
+    // Fills the Convert dialog's location when it opens empty: the seeded parent first, the
+    // projects default when the root gives none, and never a folder the flow would refuse.
+    function seedConvertLocation(name) {
+        let seed = null;
+        try {
+            const current = settings();
+            seed = convertSeed(current.location, current.root, name);
+        } catch (e) {
+            seed = null;
+        }
+        if (seed && seed.location !== "") {
+            convertLocation.SetText(seed.location);
+            return;
+        }
+        if (seed && seed.rejected) {
+            return;
+        }
+        fillDefaultLocation(convertLocation, function (candidate) {
+            return targetInsideRoot(rootPath(), convertName.Text(), candidate) === null;
         });
     }
 
@@ -265,71 +316,6 @@ function createUi(ctx, deps) {
             return;
         }
         System.Reveal(root);
-    }
-
-    function openAdopt() {
-        const session = routedSession();
-        if (session) adopt(session);
-    }
-
-    function openDelete() {
-        const session = routedSession();
-        if (!session || !canDelete()) {
-            return;
-        }
-        confirmDelete(session, session.directory);
-    }
-
-    function adopt(session) {
-        task.spawn(async () => {
-            let res = null;
-            try {
-                res = await workspaces.adopt(session);
-            } catch (e) {
-                res = null;
-            }
-            if (!res || res.ok === false) {
-                Toast.Error(errorText(res && res.code ? res.code : "move.failed"));
-                refresh();
-                return;
-            }
-            Toast.Info(t("toast.adopted"));
-            refresh();
-        });
-    }
-
-    function confirmDelete(session, directory) {
-        task.spawn(async () => {
-            let yes = false;
-            try {
-                yes = await Dialog.ConfirmAsync({
-                    title: t("dialog.delete.title"),
-                    body: t("dialog.delete.body"),
-                    confirmLabel: t("common.delete"),
-                    cancelLabel: t("common.cancel"),
-                    destructive: true,
-                });
-            } catch (e) {
-                Toast.Error(errorText("delete.failed"));
-                return;
-            }
-            if (yes !== true) {
-                return;
-            }
-            let res = null;
-            try {
-                res = await workspaces.remove(session.id, directory);
-            } catch (e) {
-                res = null;
-            }
-            if (!res || res.ok === false) {
-                Toast.Error(errorText(res && res.code ? res.code : "delete.failed"));
-                refresh();
-                return;
-            }
-            Toast.Info(t("toast.deleted"));
-            refresh();
-        });
     }
 
     // ---- live validation ---------------------------------------------------------------------
@@ -381,8 +367,51 @@ function createUi(ctx, deps) {
         });
     }
 
-    function checkText(check) {
-        return check && check.kind === "error" && check.code ? errorText(check.code) : null;
+    // ---- the dialogs' field model (V2 src/ui/dialog-model.ts) --------------------------------
+
+    // The final folder the dialog will make, checked against the scratch root: the root is one
+    // project already (its own .git), so a folder at or under it would never become a project of
+    // its own. Only Convert carries the root; Start New Project does not apply this check.
+    function targetInsideRoot(root, name, location) {
+        try {
+            const base = typeof root === "string" ? root.trim() : "";
+            if (base === "") {
+                return null;
+            }
+            const checked = paths.validateDirectory(location);
+            if (!checked.ok) {
+                return null;
+            }
+            const leaf = paths.validateName(name);
+            const target = leaf.ok ? paths.joinPath(checked.value, leaf.value) : checked.value;
+            return paths.samePath(base, target) || paths.isInsideRoot(base, target)
+                ? "convert.sameFolder"
+                : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // Which code one field shows: a code the dialog received paints only the field
+    // `convert.errorField` names; otherwise the field's own text is validated synchronously. An
+    // empty field is how a dialog opens, not something to flag in red - the location too.
+    function fieldError(field, code, name, location, root) {
+        const text = field === "name" ? name : location;
+        if (typeof text !== "string" || text.trim() === "") {
+            return null;
+        }
+        if (typeof code === "string" && code !== "" && convertModule.errorField(code) === field) {
+            return code;
+        }
+        if (field === "name") {
+            const checked = paths.validateName(text);
+            return checked.ok ? null : checked.code;
+        }
+        const checked = paths.validateDirectory(text);
+        if (!checked.ok) {
+            return checked.code;
+        }
+        return targetInsideRoot(root, name, location);
     }
 
     function previewPath(location, name) {
@@ -415,26 +444,40 @@ function createUi(ctx, deps) {
         scheduleCheck(project, projectName.Text(), projectLocation.Text());
     }
 
-    function openConvert(sessionId, from) {
-        let session = null;
+    // The session a convert dialog is for: the id in `data` (the composer pill passes its own
+    // session), else the routed one. A stale id resolves to nothing rather than converting another chat.
+    function convertSession(data) {
+        const id = data && typeof data.sessionId === "string" ? data.sessionId : "";
+        if (id === "") {
+            return routedSession();
+        }
         try {
-            session = typeof sessionId === "string" && sessionId !== "" ? Sessions.Get(sessionId) : Sessions.Routed();
+            return Sessions.Get(id) || null;
         } catch (e) {
-            session = null;
+            return null;
         }
-        if (!session) {
-            return;
-        }
+    }
+
+    // Fills the convert dialog's fields for one session; the caller schedules the validation.
+    function primeConvert(session, from) {
         const directory = typeof from === "string" && from !== "" ? from : session.directory;
         converting.sessionId = session.id;
         converting.from = directory;
         converting.busy = false;
         converting.check = idleCheck();
-        convertName.SetText(folderName(directory));
-        if (convertLocation.Text().trim() === "") {
-            fillDefaultLocation(convertLocation);
+        convertName.SetText(actions.suggestedName(session, directory));
+    }
+
+    function openConvert(sessionId, from) {
+        const session = convertSession({ sessionId: sessionId });
+        if (!session) {
+            return;
         }
-        Dialog.Open("convert", { sessionId: session.id, from: directory });
+        primeConvert(session, from);
+        if (convertLocation.Text().trim() === "") {
+            seedConvertLocation(convertName.Text());
+        }
+        Dialog.Open("convert", { sessionId: session.id, from: converting.from });
         scheduleCheck(converting, convertName.Text(), convertLocation.Text());
     }
 
@@ -504,6 +547,15 @@ function createUi(ctx, deps) {
             }
             refresh();
             Dialog.Close();
+            // One outcome for both origins (convert.js): the root conversation is moved, a chat
+            // folder is copied. The copy toast interpolates the name: I18n.T takes args and fills
+            // `{{name}}` (types/opencode.d.ts, I18nService.T), and `t` forwards them.
+            const outcome = ran.value && typeof ran.value === "object" ? ran.value : {};
+            if (outcome.variant === "move") {
+                Toast.Info(t("toast.adopted"));
+            } else {
+                Toast.Info(t("toast.converted", { name: name }));
+            }
         });
     }
 
@@ -531,8 +583,12 @@ function createUi(ctx, deps) {
     }
 
     // No heading, no divider, no extra state: two actions, read as the native rows above them.
+    // The host mounts plugin slots without a wrapper, so the section would pop in; `enter` fades
+    // it in like a native row's motion, and `layout` glides bounds changes (a sidebar resize) as
+    // the native rows do. No `exit`: a removal here is a plugin reload, and a lingering box would
+    // leave a hole in the sidebar while it faded.
     function sectionRows(view) {
-        return ui.col({ key: "scratch-chat-section", w: "full", gap: 3, mt: -7 }, [
+        return ui.col({ key: "scratch-chat-section", w: "full", gap: 3, mt: -7, enter: "fade", layout: true }, [
             navRow(view, "scratch-chat-new-row", "prompt", t("sidebar.new"), () => {
                 openNew();
             }),
@@ -547,10 +603,13 @@ function createUi(ctx, deps) {
         const current = settings();
         const root = rootPath();
         let keys = null;
+        let convertKeys = null;
         try {
             keys = Commands.Keybind("scratch-chat.new");
+            convertKeys = Commands.Keybind("scratch-chat.convert");
         } catch (e) {
             keys = null;
+            convertKeys = null;
         }
 
         const rows = [
@@ -585,17 +644,17 @@ function createUi(ctx, deps) {
             ),
             ui.settingsRow(
                 {
-                    key: "scratch-chat-settings-actions",
-                    id: "settings-show-actions",
-                    title: t("settings.showActions"),
-                    description: t("settings.showActions.description"),
+                    key: "scratch-chat-settings-init-git",
+                    id: "settings-init-git",
+                    title: t("settings.initGit"),
+                    description: t("settings.initGit.description"),
                 },
                 ui.switch({
-                    key: "scratch-chat-settings-actions-switch",
-                    label: t("settings.showActions"),
-                    checked: current.showActions !== false,
+                    key: "scratch-chat-settings-init-git-switch",
+                    label: t("settings.initGit"),
+                    checked: current.initGit !== false,
                     onChange: (event) => {
-                        updateSettings({ showActions: event.checked === true });
+                        updateSettings({ initGit: event.checked === true });
                     },
                 })
             ),
@@ -608,6 +667,21 @@ function createUi(ctx, deps) {
                 },
                 keys
                     ? ui.keybind({ key: "scratch-chat-settings-keybind", command: "scratch-chat.new", label: t("settings.shortcut") })
+                    : ui.text(t("settings.shortcut.unbound"), FIELD_HELP)
+            ),
+            ui.settingsRow(
+                {
+                    key: "scratch-chat-settings-convert-shortcut",
+                    id: "settings-convert-shortcut",
+                    title: t("settings.convertShortcut"),
+                    description: t("settings.shortcut.description"),
+                },
+                convertKeys
+                    ? ui.keybind({
+                          key: "scratch-chat-settings-convert-keybind",
+                          command: "scratch-chat.convert",
+                          label: t("settings.convertShortcut"),
+                      })
                     : ui.text(t("settings.shortcut.unbound"), FIELD_HELP)
             ),
         ];
@@ -631,49 +705,71 @@ function createUi(ctx, deps) {
         const name = projectName.Text();
         const location = projectLocation.Text();
         const check = project.check;
-        const error = checkText(check);
+        const code = check != null && check.kind === "error" ? check.code : null;
+        // The same per-field rule as Convert, without a root: Start New Project has none to avoid.
+        const nameError = fieldError("name", code, name, location, "");
+        const locationError = fieldError("location", code, name, location, "");
+        const failure = code !== null && convertModule.errorField(code) === null ? errorText(code) : null;
         const preview = previewPath(location, name);
         const valid = check != null && check.kind === "ok";
 
-        const body = [
-            ui.col({ key: "scratch-chat-project-name", w: "full", gap: 6 }, [
-                ui.text(t("dialog.project.name"), FIELD_LABEL),
+        const nameBody = [
+            ui.text(t("dialog.project.name"), FIELD_LABEL),
+            ui.field({
+                key: "scratch-chat-project-name-field",
+                editor: projectName,
+                label: t("dialog.project.name"),
+                placeholder: t("dialog.project.namePlaceholder"),
+                size: "large",
+                invalid: nameError !== null,
+                w: "full",
+                dir: "auto",
+            }),
+        ];
+        if (nameError) {
+            nameBody.push(
+                ui.text(errorText(nameError), ERROR_LINE, { key: "scratch-chat-project-name-error", role: "alert" })
+            );
+        }
+
+        const locationBody = [
+            ui.text(t("dialog.project.location"), FIELD_LABEL),
+            ui.row({ key: "scratch-chat-project-location-row", w: "full", gap: 8, align: "center" }, [
                 ui.field({
-                    key: "scratch-chat-project-name-field",
-                    editor: projectName,
-                    label: t("dialog.project.name"),
-                    placeholder: t("dialog.project.namePlaceholder"),
+                    key: "scratch-chat-project-location-field",
+                    editor: projectLocation,
+                    label: t("dialog.project.location"),
+                    placeholder: t("dialog.project.locationPlaceholder"),
                     size: "large",
-                    invalid: check != null && check.kind === "error",
-                    w: "full",
-                    dir: "auto",
+                    invalid: locationError !== null,
+                    grow: 1,
+                    shrink: true,
+                    minW: 0,
+                    dir: "ltr",
+                }),
+                ui.iconButton({
+                    key: "scratch-chat-project-location-pick",
+                    icon: "folder",
+                    label: t("settings.change"),
+                    help: t("settings.change"),
+                    onPress: () => {
+                        pickInto(projectLocation);
+                    },
                 }),
             ]),
-            ui.col({ key: "scratch-chat-project-location", w: "full", gap: 6 }, [
-                ui.text(t("dialog.project.location"), FIELD_LABEL),
-                ui.row({ key: "scratch-chat-project-location-row", w: "full", gap: 8, align: "center" }, [
-                    ui.field({
-                        key: "scratch-chat-project-location-field",
-                        editor: projectLocation,
-                        label: t("dialog.project.location"),
-                        placeholder: t("dialog.project.locationPlaceholder"),
-                        size: "large",
-                        grow: 1,
-                        shrink: true,
-                        minW: 0,
-                        dir: "ltr",
-                    }),
-                    ui.iconButton({
-                        key: "scratch-chat-project-location-pick",
-                        icon: "folder",
-                        label: t("settings.change"),
-                        help: t("settings.change"),
-                        onPress: () => {
-                            pickInto(projectLocation);
-                        },
-                    }),
-                ]),
-            ]),
+        ];
+        if (locationError) {
+            locationBody.push(
+                ui.text(errorText(locationError), ERROR_LINE, {
+                    key: "scratch-chat-project-location-error",
+                    role: "alert",
+                })
+            );
+        }
+
+        const body = [
+            ui.col({ key: "scratch-chat-project-name", w: "full", gap: 6 }, nameBody),
+            ui.col({ key: "scratch-chat-project-location", w: "full", gap: 6 }, locationBody),
         ];
 
         if (preview !== "") {
@@ -684,8 +780,8 @@ function createUi(ctx, deps) {
                 ])
             );
         }
-        if (error) {
-            body.push(ui.text(error, ERROR_LINE, { key: "scratch-chat-project-error", role: "alert" }));
+        if (failure) {
+            body.push(ui.text(failure, ERROR_LINE, { key: "scratch-chat-project-error", role: "alert" }));
         }
 
         return dialogShell(
@@ -716,18 +812,40 @@ function createUi(ctx, deps) {
         );
     }
 
-    function convertDialog() {
+    function convertDialog(data) {
         if (converting.sessionId === "") {
-            return null;
+            // Opened straight from `data`, with nothing primed: take the session it names (or the
+            // routed one) and validate once the fields are filled.
+            const session = convertSession(data);
+            if (!session) {
+                return null;
+            }
+            priming = true;
+            try {
+                primeConvert(session, data && data.from);
+            } finally {
+                priming = false;
+            }
+            if (convertLocation.Text().trim() === "") {
+                seedConvertLocation(convertName.Text());
+            }
+            checkTargetInto(converting, convertName.Text(), convertLocation.Text());
         }
         const check = converting.check;
-        const error = checkText(check);
-        // Only a name or location problem paints a field; a copy or move failure is dialog-level.
-        const field = convert.errorField(check && check.code);
-        const nameError = field === "name" ? error : null;
-        const locationError = field === "location" ? error : null;
-        const preview = previewPath(convertLocation.Text(), convertName.Text());
-        const valid = check != null && check.kind === "ok";
+        const code = check != null && check.kind === "error" ? check.code : null;
+        const name = convertName.Text();
+        const location = convertLocation.Text();
+        // Each field answers for itself: a received code paints only the field it names, and the
+        // other field still shows its own synchronous validation (both can be red at once).
+        const nameError = fieldError("name", code, name, location, "");
+        const locationError = fieldError("location", code, name, location, rootPath());
+        // A copy or move failure has no field: it stays one dialog-level line.
+        const failure = code !== null && convertModule.errorField(code) === null ? errorText(code) : null;
+        const preview = previewPath(location, name);
+        const rootConflict = targetInsideRoot(rootPath(), name, location) !== null;
+        // The disk check still gates the button; a destination at or under the root is refused
+        // before it is sent to a flow that would reject it.
+        const valid = check != null && check.kind === "ok" && !rootConflict;
 
         const nameBody = [
             ui.text(t("dialog.convert.name"), FIELD_LABEL),
@@ -743,7 +861,9 @@ function createUi(ctx, deps) {
             }),
         ];
         if (nameError) {
-            nameBody.push(ui.text(nameError, ERROR_LINE, { key: "scratch-chat-convert-name-error", role: "alert" }));
+            nameBody.push(
+                ui.text(errorText(nameError), ERROR_LINE, { key: "scratch-chat-convert-name-error", role: "alert" })
+            );
         }
 
         const locationBody = [
@@ -755,6 +875,7 @@ function createUi(ctx, deps) {
                     label: t("dialog.convert.location"),
                     placeholder: t("dialog.convert.locationPlaceholder"),
                     size: "large",
+                    invalid: locationError !== null,
                     grow: 1,
                     shrink: true,
                     minW: 0,
@@ -772,7 +893,12 @@ function createUi(ctx, deps) {
             ]),
         ];
         if (locationError) {
-            locationBody.push(ui.text(locationError, ERROR_LINE, { key: "scratch-chat-convert-location-error", role: "alert" }));
+            locationBody.push(
+                ui.text(errorText(locationError), ERROR_LINE, {
+                    key: "scratch-chat-convert-location-error",
+                    role: "alert",
+                })
+            );
         }
 
         const body = [
@@ -792,8 +918,8 @@ function createUi(ctx, deps) {
                 ])
             );
         }
-        if (error && field === null) {
-            body.push(ui.text(error, ERROR_LINE, { key: "scratch-chat-convert-error", role: "alert" }));
+        if (failure) {
+            body.push(ui.text(failure, ERROR_LINE, { key: "scratch-chat-convert-error", role: "alert" }));
         }
 
         return dialogShell(
@@ -845,7 +971,49 @@ function createUi(ctx, deps) {
         id: "convert",
         title: t("dialog.convert.title"),
         size: "normal",
-        render: (view) => view.Memo("scratch-chat-convert", look(view), () => convertDialog()),
+        render: (view, props) => {
+            const data = props && props.data ? props.data : {};
+            const id = typeof data.sessionId === "string" ? data.sessionId : "";
+            return view.Memo("scratch-chat-convert", look(view) + ":" + id, () => convertDialog(data));
+        },
+    });
+
+    // ---- the composer pill -------------------------------------------------------------------
+
+    // Above the input of a scratch conversation: Convert stays one click away without the header's
+    // words. The host draws the capsule (a small pill, not a block), so it carries a short label and
+    // the full sentence as its accessible name. It shows over a conversation folder inside the root
+    // and over the root conversation itself (the unified `canConvert`), and hides while that
+    // conversation is busy (its conversion would be queued).
+    function pillSession(props) {
+        const id = props && typeof props.sessionId === "string" ? props.sessionId : "";
+        if (id === "") {
+            return null;
+        }
+        try {
+            return Sessions.Get(id) || null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    ctx.AddComposerPill({
+        id: "convert-pill",
+        order: 5,
+        show: (props) => {
+            const session = pillSession(props);
+            if (!actions.canConvert(session, rootPath())) {
+                return null;
+            }
+            return {
+                label: t("pill.convert"),
+                icon: "folder-add-left",
+                title: t("session.convert"),
+            };
+        },
+        run: (props) => {
+            openConvert(props && props.sessionId, props && props.directory);
+        },
     });
 
     ctx.AddSettingsPage({
@@ -855,8 +1023,13 @@ function createUi(ctx, deps) {
         icon: "comment",
         entries: [
             { id: "settings-root", title: t("settings.root"), description: t("settings.change"), keywords: "folder root path reveal change" },
-            { id: "settings-show-actions", title: t("settings.showActions"), keywords: "actions rows menu" },
+            { id: "settings-init-git", title: t("settings.initGit"), keywords: "git repository init vcs" },
             { id: "settings-shortcut", title: t("settings.shortcut"), keywords: "keybind keyboard shortcut hotkey" },
+            {
+                id: "settings-convert-shortcut",
+                title: t("settings.convertShortcut"),
+                keywords: "keybind keyboard shortcut hotkey convert project",
+            },
         ],
         render: (view) => view.Memo("scratch-chat-settings-page", look(view), () => settingsPage()),
     });
@@ -898,13 +1071,13 @@ function createUi(ctx, deps) {
         scheduleCheck(project, projectName.Text(), projectLocation.Text());
     });
     connect(convertName.Changed, () => {
-        if (!Dialog.IsOpen("convert")) {
+        if (priming || !Dialog.IsOpen("convert")) {
             return;
         }
         scheduleCheck(converting, convertName.Text(), convertLocation.Text());
     });
     connect(convertLocation.Changed, () => {
-        if (!Dialog.IsOpen("convert")) {
+        if (priming || !Dialog.IsOpen("convert")) {
             return;
         }
         scheduleCheck(converting, convertName.Text(), convertLocation.Text());
@@ -915,10 +1088,6 @@ function createUi(ctx, deps) {
         openStartProject: openStartProject,
         openConvert: openConvert,
         canConvert: canConvert,
-        openAdopt: openAdopt,
-        openDelete: openDelete,
-        canAdopt: canAdopt,
-        canDelete: canDelete,
     };
 }
 

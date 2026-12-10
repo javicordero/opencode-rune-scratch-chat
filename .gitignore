@@ -4,3 +4,11 @@ node_modules/
 Thumbs.db
 dist/
 *.tsbuildinfo
+.env
+.env.*
+*.zip
+coverage/
+*.tmp
+*.bak
+.vscode/
+.idea/

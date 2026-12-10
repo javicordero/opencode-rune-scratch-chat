@@ -213,22 +213,6 @@ function createSdk(Server) {
         return ok(undefined);
     }
 
-    // `DELETE /api/session/{id}` -> 204.
-    async function deleteSession(id) {
-        const got = await send("DELETE", "/api/session/" + encode(id), undefined);
-        if (got.failure) {
-            return got.failure;
-        }
-        const res = got.res;
-        if (res.status === 404) {
-            return failure("session.notFound", reason(res));
-        }
-        if (!res.ok) {
-            return failure("http.error", reason(res));
-        }
-        return ok(undefined);
-    }
-
     // `PATCH /api/project/{id} {name?, canonical?, icon?, commands?}` -> 200 `Project.Info`.
     async function patchProject(id, patch) {
         const body = patch !== null && typeof patch === "object" && !Array.isArray(patch) ? patch : {};
@@ -242,17 +226,23 @@ function createSdk(Server) {
         return ok(payload(got.res.json));
     }
 
-    // `POST /api/vcs/init?location[directory]=…&provider=git` -> 204.
+    // `POST /api/vcs/init?location[directory]=…&provider=git` -> 204. A 409 means the folder
+    // already has a repository (the server answers Conflict when the project is under one), which
+    // is the "already" success: the caller only cares that a repository is there. The value says
+    // which: "initialized" for a fresh one, "already" for the conflict.
     async function initVcs(directory, provider) {
         const name = text(provider) !== "" ? provider : "git";
         const got = await send("POST", "/api/vcs/init?" + query(directory) + "&provider=" + encode(name), undefined);
         if (got.failure) {
             return got.failure;
         }
+        if (got.res.status === 409) {
+            return ok("already");
+        }
         if (!got.res.ok) {
             return failure("http.error", reason(got.res));
         }
-        return ok(undefined);
+        return ok("initialized");
     }
 
     // `GET /api/project` -> 200 `Project.Info[]` (no `data` wrapper).
@@ -268,32 +258,15 @@ function createSdk(Server) {
         return ok(Array.isArray(body) ? body : []);
     }
 
-    // `DELETE /api/debug/location?location[directory]=…` -> 204. The endpoint is unstable and
-    // this is best effort (ARCH §2: deleting a session does not unlock its folder by itself), so
-    // 404 and 405 count as success; a rejection is still `network.error`.
-    async function unloadLocation(directory) {
-        const got = await send("DELETE", "/api/debug/location?" + query(directory), undefined);
-        if (got.failure) {
-            return got.failure;
-        }
-        const status = got.res.status;
-        if (status === 204 || status === 404 || status === 405) {
-            return ok(undefined);
-        }
-        return failure("http.error", reason(got.res));
-    }
-
     return {
         location: location,
         createSession: createSession,
         getSession: getSession,
         messages: messages,
         moveSession: moveSession,
-        deleteSession: deleteSession,
         patchProject: patchProject,
         initVcs: initVcs,
         listProjects: listProjects,
-        unloadLocation: unloadLocation,
     };
 }
 
