@@ -157,7 +157,7 @@ Non-2xx → `{ok:false, code:"http.error", detail: response.text}`; no response 
 
 ```js
 createState({ Store }) -> {
-  settings(): { root, location, initGit, showTitlebarActions }   // initGit and showTitlebarActions default to true
+  settings(): { root, location, initGit, showTitlebarActions }   // initGit defaults to true; showTitlebarActions to false
   updateSettings(patch): void
   Changed: Signal                                // ctx signal; call Changed.Fire() after a write
   renamedProjectIds(): string[]                  // projects already renamed to "Scratch Chats"

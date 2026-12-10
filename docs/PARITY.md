@@ -82,8 +82,8 @@ Same key in both languages; no text is built in code except numbers and paths.
 | `settings.reveal` | Show | Mostrar | Settings page: Show button |
 | `settings.initGit` | Initialize Git in new projects | Inicializar Git en proyectos nuevos | Settings page: switch row title and switch label |
 | `settings.initGit.description` | Runs git init when a new project folder is created. | Ejecuta git init al crear la carpeta de un proyecto nuevo. | Settings page: switch row description |
-| `settings.titlebarActions` | Show quick actions in the titlebar | Mostrar acciones rápidas en la barra de título | Settings page: switch row title and switch label |
-| `settings.titlebarActions.description` | Adds New scratch session and New project beside the + button; in side tabs they sit at the foot of the sidebar. | Añade Nueva sesión scratch y Nuevo proyecto junto al botón +; con pestañas laterales aparecen al pie de la barra lateral. | Settings page: switch row description |
+| `settings.titlebarActions` | Show actions in the titlebar | Mostrar acciones en la barra de título | Settings page: switch row title and switch label |
+| `settings.titlebarActions.description` | Enable this if you use horizontal tabs. In vertical layout the same actions also appear at the bottom of the sidebar. | Actívalo si usas pestañas horizontales. En vertical, las mismas acciones aparecen también al pie de la barra lateral. | Settings page: switch row description |
 | `settings.shortcut` | New scratch chat shortcut | Atajo de nuevo chat scratch | Settings page: new-session row title and keybind label |
 | `settings.shortcut.description` | Change it in Settings > Shortcuts. | Cámbialo en Ajustes › Atajos. | Settings page: description of both shortcut rows |
 | `settings.shortcut.unbound` | No shortcut bound | Sin atajo asignado | Settings page: shown in a shortcut row when the keybind cannot be read |
