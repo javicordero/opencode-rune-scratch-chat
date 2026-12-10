@@ -31,8 +31,9 @@ background polling, no own database.
 | `POST /api/session` accepts a **nonexistent** directory (200, phantom project row). | Always `mkdir` before creating a session; never rely on the server to validate. |
 | Loaded folders stay **locked on disk** until the location is unloaded; deleting the session is not enough. | The plugin offers no conversation deletion: it never removes an existing conversation folder, and a rollback only drops a folder this call created, before the session move. |
 | `/api/project` rows are permanent (no DELETE; only PATCH). | Never create throwaway root folders: one root, forever. |
-| Workspace file APIs are confined to the **active workspace**; our root lives outside it. | All filesystem work goes through `Process.RunAsync` (git, robocopy, cmd). |
-| `App.PluginDataDir()` = `<data>/plugin-data/<id>`; no home/AppData accessor exists. | Read `%LOCALAPPDATA%` once through `cmd /c echo %LOCALAPPDATA%` and cache it. |
+| Workspace file APIs are confined to the **active workspace**; our root lives outside it. | All filesystem work goes through `Process.RunAsync` (git, and `cmd.exe`/`robocopy` on Windows or `sh` on POSIX). |
+| `App.Platform` is `"windows" | "macos" | "linux" | "web"` (`types/opencode.d.ts:10141`). | `init.js` reads it once and passes it to `paths.configurePlatform` and `createFs(Process, {platform})`; on the three desktop platforms nothing guesses the OS, and `web` keeps the defaults (no desktop process). |
+| `App.PluginDataDir()` = `<data>/plugin-data/<id>`; no home/AppData accessor exists. | Read the per-OS data folder once through `Process` and cache it: `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS, `${XDG_DATA_HOME:-~/.local/share}` on Linux (§4.3). |
 | Sessions in subfolders of a root with `.git` share `projectID` and differ in `subpath`. | The sidebar section can group by `projectID` / by path prefix. |
 
 ## 3. Data layout
@@ -52,11 +53,13 @@ Rules:
 - Folder name: `<YYYY-MM-DD>-<slug>`, slug from the draft's prompt text or `chat`, suffixed
   `-2`, `-3`… on collision. Date is local time.
 - The root itself can host a conversation (the host's own new-session control opens there); Convert moves it out when it is promoted.
+- The diagram is the Windows spelling; on macOS and Linux the default root is under the OS data folder (§4.3).
 
 ## 4. Modules
 
 All modules are CommonJS. `require` paths are relative and may cross into `src/`.
 Services are **injected**; modules never call `ctx.GetService` themselves except `init.js`.
+`init.js` reads `App.Platform` (`types/opencode.d.ts:10141`) once and hands it to `paths.configurePlatform(platform)` and `createFs(Process, {platform})`.
 
 ```text
 plugin.toml        manifest (hub)
@@ -97,43 +100,52 @@ delete.locked | delete.failed | convert.sameFolder | http.error | network.error 
 ### 4.2 `src/paths.js` — pure
 
 ```js
+createPathRules(platform)              // pure factory for "win32" | "darwin" | "linux": platform, separator, sameSegment, splitSegments, isInsideRoot, samePath, parentPath, joinPath, validateDirectory
+configurePlatform(platform)            // rebinds the exported helpers to the host: "win32"/"windows", "darwin"/"macos"/"mac", "linux"; false (unchanged) for "web"/unknown
+currentPlatform()                      // the platform the exported helpers use now
 slugify(text)                          // -> "my-chat"; lowercase a-z0-9, single dashes, <=40, no lead/trail dash
 workspaceName(dateMs, title, taken)    // -> "2026-12-08-my-chat" (+ "-2"… on collision); taken: string[]
-isInsideRoot(root, path)               // -> boolean; true for a strict descendant of root (case-insensitive)
-samePath(a, b)                         // -> boolean; slash/case-insensitive comparison
-joinPath(dir, name)                    // -> "dir\name" (backslash on win32, forward elsewhere)
-parentPath(path)                      // -> the containing folder, "" at a drive/share root or for ""
+isInsideRoot(root, path)               // -> boolean; true for a strict descendant of root (case follows the platform)
+samePath(a, b)                         // -> boolean; separator-insensitive; case-insensitive on win32 only
+joinPath(dir, name)                    // -> "dir\name" on win32, "dir/name" elsewhere; a Windows-shaped base keeps "\"
+parentPath(path)                      // -> the containing folder, "" at a drive/share root, at "/" or for ""
 validateName(name)                     // -> {ok:true,value:name} | {ok:false,code}
-validateDirectory(path)                // -> {ok:true,value:path} | {ok:false,code:path.notAbsolute}
+validateDirectory(path)                // -> {ok:true,value:path} | {ok:false,code:path.notAbsolute}; drive/UNC on win32, leading "/" on POSIX
 RESERVED_WORDS                         // CON PRN AUX NUL COM1-9 LPT1-9 (case-insensitive, with or without extension)
 ```
 
 `validateName` rejects: empty/whitespace; > 64 chars; any of `<>:"/\\|?*` or control chars;
 `%` (cmd expansion); trailing space or dot; a reserved device name (also as `NUL.txt`).
 
+Platform rules live in `createPathRules(platform)`, so the win32, darwin and linux cases all run on any machine (`test/paths.test.js`). `configurePlatform` rebinds the exported helpers and is what `init.js` calls with `App.Platform`; without a call they use `process.platform` when the runtime has one (tests, tooling) and `win32` otherwise, and `web`/unknown values leave them unchanged. `sameSegment` folds case only on win32: macOS APFS is usually case-insensitive but may be case-sensitive, so darwin compares exactly like linux - the safe direction, which never conflates two distinct folders. `parentPath` keeps the separators as written and, on POSIX, the leading `/` (`/home/user` -> `/home`, `/home` -> `/`, `/` -> `""`). `validateDirectory` requires a drive or UNC path on win32 and a leading `/` on POSIX, and rejects wildcards and control characters everywhere.
+
 ### 4.3 `src/fs.js` — Process only
 
 ```js
-createFs(Process) -> {
-  localAppData():     Promise<string | null>     // cached; cmd /c echo %LOCALAPPDATA%
-  exists(path):       Promise<boolean>
-  isDirectory(path):  Promise<boolean>
-  mkdirs(path):       Promise<Result>
-  isEmpty(path):      Promise<boolean>           // an existing directory with no entries (hidden included); false for a file or a missing path
-  removeTree(path):   Promise<Result>            // cmd /c rd /s /q "<path>"; "delete.locked" on a sharing violation; a drive or share root is refused
-  copyTree(src, dst): Promise<Result>            // robocopy /E /COPY:DAT /XN /XO /XC ...; 0-7 ok, >=8 "copy.failed"; never overwrites
+createFs(Process, { platform }) -> {
+  localAppData():     Promise<string | null>     // cached data folder of the OS: %LOCALAPPDATA% | ~/Library/Application Support | ${XDG_DATA_HOME:-~/.local/share}
+  exists(path):       Promise<boolean>           // cmd.exe `if exist` | sh `test -e`
+  isDirectory(path):  Promise<boolean>           // cmd.exe `if exist <path>\` | sh `test -d`
+  mkdirs(path):       Promise<Result>            // cmd.exe `mkdir` | sh `mkdir -p`
+  isEmpty(path):      Promise<boolean>           // `dir /b /a` | `ls -A`; an existing directory with no entries (hidden included); false for a file or a missing path
+  removeTree(path):   Promise<Result>            // `rd /s /q` | `rm -rf "$1"`; "delete.locked" on a sharing violation; a drive/share root or `/` is refused
+  copyTree(src, dst): Promise<Result>            // robocopy ... (xcopy only when robocopy cannot start) | `cp -R -p -n` after the destination guards; never overwrites
   gitInit(dir):       Promise<Result>            // git init -b main, plain git init on an old git; "git.missing" when the program cannot start
   isGitRepo(dir):     Promise<boolean>           // git -C <dir> rev-parse --git-dir
 }
 ```
 
-`localAppData` also accepts `USERPROFILE` for non-Windows platforms (use `$HOME`); the plugin is
-Windows-first but must not crash elsewhere.
+`platform` is optional. `init.js` passes `App.Platform` (`types/opencode.d.ts:10141`, `"windows" | "macos" | "linux" | "web"`); tests and tooling pass nothing and get `process.platform`; with neither, `createFs` probes the host once (`cmd.exe /c exit 0`, then `uname -s`) and defaults to `win32` when nothing answers. The branch is resolved once per instance.
 
-Every path goes through `checkAbsolute`: `checkPath` keeps its `path.illegal` rejection of
-metacharacters a command line would reinterpret, and a relative path is `path.notAbsolute`.
-`copyTree` accepts a missing destination or an existing **empty** directory (reused, never merged
-over): a file there is `path.notDirectory`, a non-empty folder `target.exists`.
+Why `Process` and not `fs/promises`: the Rune VM exposes no Node `fs` or `path` module and no `process` global. `require()` resolves only `@opencode/plugin`, `@opencode/ui` and script-relative files (rune-psychoscript's `require.rs`), so `fs/promises` and `path` cannot even be imported. `ProcessService` (`types/opencode.d.ts:9881-9887`) is the only service that can touch arbitrary paths (the Workspace service is confined to the active workspace, §2), and `ProcessSpec` (`types/opencode.d.ts:6348-6352`) takes `program` and `args` "passed as they are, without a shell".
+
+**Windows branch (unchanged).** `cmd.exe` and `robocopy`, every token a separate argument and never one command string: the host quotes each argument, so a single `if exist "<path>" ...` string would break on a path with a space (the root is `Scratch Chat`). `exists`/`isDirectory` use `if exist`, `isEmpty` uses `dir /b /a`, `mkdirs` uses `mkdir`, `removeTree` uses `rd /s /q`, `copyTree` uses `robocopy /E /COPY:DAT /R:2 /W:1 /XN /XO /XC ...` (exit 0-7 is success, 8+ `copy.failed`). When robocopy cannot start at all, the copy retries with `xcopy /E /I /H /K /Y`; a robocopy that ran and failed is never retried.
+
+**POSIX branch.** `sh -c` with the path as a positional argument (`$1`), never spliced into the script text, so a path can never be read as shell code. `exists`/`isDirectory` use `test -e`/`test -d`, `isEmpty` uses `ls -A`, `mkdirs` uses `mkdir -p`, `removeTree` uses `rm -rf "$1"`, and `copyTree` runs `cd "$1" && mkdir -p "$2" && cp -R -p -n . "$2"` after the same destination guards as Windows (a missing source leaves no half-made destination; `-n` keeps a file that appears in the race). Hidden files are included.
+
+`checkPath` is platform-specific: on Windows it rejects the characters cmd.exe would expand, split or redirect (`" % & | ^ < >`, CR/LF, NUL); on POSIX it rejects only C0 control characters, because everything else travels as an argv entry. `checkAbsolute` then requires a drive or UNC root on Windows and a leading `/` on POSIX. Root guards are per OS too: `removeTree` refuses a drive or UNC share root on Windows and the normalized `/` on POSIX (`//`, `/./` and `/tmp/..` are all caught).
+
+`localAppData()` is the base of the workspace root (`paths.joinPath(base, "Scratch Chat")`, §3) and of the default projects parent, so both follow the OS: `%LOCALAPPDATA%` (or `%USERPROFILE%\AppData\Local`) on Windows, `$HOME/Library/Application Support` on macOS, and an absolute `$XDG_DATA_HOME` or `$HOME/.local/share` on Linux.
 
 ### 4.4 `src/sdk.js`
 
@@ -169,7 +181,7 @@ Store names stay `settings` (global) and `bookkeeping` (global), declared in `pl
 module also exports its pure helpers (`normalizeSettings`, `applySettingsPatch`, `sameSettings`,
 `normalizeBookkeeping`, `sameBookkeeping`, `addRenamedProject`). `bookkeeping` holds `{renamed}`
 only: the projects already renamed to "Scratch Chats".
-`root` default is resolved lazily (`fs.localAppData() + "\\Scratch Chat"`) and stored on first use.
+`root` default is resolved lazily (`<per-OS data folder>/Scratch Chat`, §4.3) and stored on first use.
 The server is the source of truth for sessions/projects; the store holds preferences and retry
 bookkeeping only. `showTitlebarActions` defaults to false: it is the manual override for the
 titlebar items, because hiding them only in the sidebar layout is not possible with the supported
@@ -187,7 +199,7 @@ createWorkspaces({ sdk, fs, state, Layout, Sessions, now }) -> {
 ```
 
 - `ensureRoot` → resolve root (settings or default), `mkdirs`, then decide git by the exact
-  existence of `<root>\.git` (an ancestor repository does not count), `gitInit` if missing and
+  existence of `<root>\.git` (joined by `paths.joinPath`, so the separator follows the platform; an ancestor repository does not count), `gitInit` if missing and
   verify with `isGitRepo` afterwards. The default root is persisted only once its folder exists; a
   failure carries its code and the root as `detail`. Single-flight: concurrent callers share one
   run, so `git init` and the persist happen once. Never touches anything else in the root.
@@ -207,6 +219,7 @@ createProjects({ sdk, fs, state, Layout }) -> {
 }
 ```
 
+Paths above written with `\` are joined by `paths.joinPath`, which uses the platform's separator.
 Every store read goes through `safeSettings` (a store that throws reads as `{}`). `usableRoot`
 accepts the saved root only when it passes `validateDirectory` and is a real directory.
 `defaultLocation` never suggests the scratch root or a folder under it: a saved valid location
@@ -406,7 +419,8 @@ keys in the same order (`test/i18n.test.js`).
 1. **Path safety.** A destructive operation on an existing folder (`removeTree`) requires
    `paths.isInsideRoot(root, path)` and `!samePath(root, path)`. A rollback may remove only a folder
    this call created, never a reused one, and never after the session move. No exceptions, no
-   "trusted caller".
+   "trusted caller". The filesystem root itself is always refused, per OS: a drive or UNC share
+   root on Windows, the normalized `/` on POSIX.
 2. **No root litter.** The plugin writes only `.git` and conversation folders under the root.
 3. **One move per conversion.** `move` appends a history message; never call it speculatively.
 4. **mkdir before create.** Never let the server invent a project row for a missing folder.
@@ -426,6 +440,9 @@ keys in the same order (`test/i18n.test.js`).
     draws them at the sidebar's foot. Automatic hiding there is not possible with the supported API
     (no slot cleanup, no plugin epoch on a layout change, no placement in `show`; §4.10), so
     `showTitlebarActions` is a manual override and defaults to false.
+11. **No path in shell text.** A path is never spliced into a command string: Windows commands
+    pass each token as its own argument to `cmd.exe`/`robocopy`, and POSIX commands are `sh -c`
+    scripts that read the path from a positional parameter (`$1`).
 
 ## 7. File ownership
 
@@ -437,6 +454,8 @@ keys in the same order (`test/i18n.test.js`).
 | `src/projects.js`, `src/convert.js` | worker flows |
 | `src/commands.js`, `src/ui.js`, `locales/*` | worker ui |
 | `test/*`, `docs/*`, `README.md`, `README.es.md`, `scripts/*` | worker docs |
+
+Install surfaces: `scripts/install.ps1` (Windows) and `scripts/install.sh` (macOS/Linux, same payload and destination guards) copy the runtime files to `<Data>/plugins/<id>`; `scripts/pack.ps1` builds the zip and ships both. `install.sh` needs LF endings, so a `.gitattributes` (none exists yet) must pin `*.sh eol=lf` when it is added.
 
 ## 2b. Live findings register (evidence)
 
@@ -540,6 +559,6 @@ left on purpose:
   and keeps Confirm disabled until the disk check passes.
 - **Root text field in settings** - Rune uses the folder picker.
 - **Shortcut-row reactivity** - the page reads the bind at render time; no separate reactive row.
-- **`.gitattributes` and `os:["windows"]`** - uncertain contract / no effect in Rune.
+- **`.gitattributes`** - none exists in the repo yet; `scripts/install.sh` needs LF endings, so when one is added it must pin `*.sh eol=lf`. (`os` is no longer in this list: the host does filter by it - `opencode-plugin-runtime/src/boot.rs`, `runs_here` - and `plugin.toml` declares `os = ["windows", "macos", "linux"]`, contract 1.15; only Windows has been verified live, macOS and Linux still need real validation.)
 - **npm/Vite/CI tooling, `STATUS`, `ROADMAP`** - V2-specific.
 

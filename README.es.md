@@ -11,7 +11,6 @@ Código y problemas:
 ### Plugins relacionados
 
 - [Scratch Chat para OpenCode Desktop (V2)](https://github.com/javicordero/opencode-scratch-chat) - el plugin hermano, para la app de escritorio.
-- [Scratch Chat para Rune](https://github.com/javicordero/opencode-rune-scratch-chat) - este plugin.
 
 ## Por qué Scratch Chat
 
@@ -87,7 +86,7 @@ el host asigna a DemoPause fuera de Windows.
 
 | Ajuste | Por defecto | Qué hace |
 | --- | --- | --- |
-| Carpeta raíz | `%LOCALAPPDATA%\Scratch Chat` | Dónde viven los chats scratch. Se crea al primer uso; cámbiala cuando quieras. **Mostrar** la abre en el Explorador, **Cambiar** elige otra carpeta. |
+| Carpeta raíz | La carpeta de datos del SO: `%LOCALAPPDATA%\Scratch Chat` en Windows, `~/Library/Application Support/Scratch Chat` en macOS, `${XDG_DATA_HOME:-~/.local/share}/Scratch Chat` en Linux | Dónde viven los chats scratch. Se crea al primer uso; cámbiala cuando quieras. **Mostrar** la abre en tu gestor de archivos, **Cambiar** elige otra carpeta. |
 | Inicializar Git en proyectos nuevos | Activado | Ejecuta `git init` cuando el flujo Nuevo proyecto crea una carpeta. Desactivado, la carpeta se crea sin repositorio y sin aviso. |
 | Mostrar acciones en la barra de título | Desactivado | Añade las dos pastillas de la barra de título. Actívalo si usas pestañas horizontales; en el layout vertical las mismas acciones aparecen también al pie de la sidebar. |
 | Atajo de nuevo chat scratch | - | Solo informativo; cambia o borra la combinación en Ajustes › Atajos. |
@@ -100,26 +99,35 @@ Estas preferencias viven en los almacenes propios del plugin, `settings` y `book
 
 - **OpenCode Rune** con el contrato de plugins **1.15** o superior (`contract = "1.15"` en
   `plugin.toml`; un host 1.x más nuevo lo ejecuta).
-- **Windows 10/11.** La capa de sistema de archivos llama a `cmd.exe` y `robocopy`; otras
-  plataformas no están probadas ni soportadas (el código evita romperse fuera de Windows, pero allí
-  no hay nada verificado).
+- **Windows, macOS o Linux.** `plugin.toml` declara `os = ["windows", "macos", "linux"]`. Solo
+  Windows está verificado en vivo; macOS y Linux están soportados en el código pero pendientes de
+  validación real.
 - **Git** en el `PATH`. Inicializa el repositorio de la raíz, el destino de una conversión y el
   repositorio de un proyecto nuevo.
-- **PowerShell 5.1** o superior, solo para los scripts de `scripts\`.
+- **Windows:** `cmd.exe` y `robocopy` vienen con el sistema, y **PowerShell 5.1** o superior
+  ejecuta los scripts `.ps1` de `scripts\`.
+- **macOS y Linux:** `sh`, `bash` y **Git** ejecutan [scripts/install.sh](scripts/install.sh)
+  (Git Bash también vale en Windows).
 
 ## Instalación
 
-Es una instalación por usuario y no necesita permisos de administrador: todo va bajo tu propio
-`%APPDATA%`. Hay tres rutas - el bucle de desarrollo, `scripts\install.ps1` y la copia manual -
-seguidas del aviso de confianza. [docs/INSTALL.md](docs/INSTALL.md) tiene la versión larga, además
-de la desinstalación y la solución de problemas.
+Es una instalación por usuario y no necesita permisos de administrador: la carpeta del plugin va
+en la carpeta de datos de Rune según el SO: `%APPDATA%\rune-opencode\plugins\scratch-chat` en
+Windows, `~/Library/Application Support/rune-opencode/plugins/scratch-chat` en macOS y
+`${XDG_DATA_HOME:-~/.local/share}/rune-opencode/plugins/scratch-chat` en Linux.
+
+Desde un clon o un zip descomprimido, el script hace la copia: `scripts/install.ps1` en Windows o
+`scripts/install.sh` en macOS y Linux. También puedes copiar la carpeta a mano. Después reinicia
+Rune y acepta el aviso de confianza; `--plugin-dir` es solo para desarrollo.
+[docs/INSTALL.md](docs/INSTALL.md) tiene la versión larga, además de la desinstalación y la
+solución de problemas.
 
 ### Instalar con tu agente de IA
 
 Copia este prompt en tu agente de IA:
 
 ```text
-Instala el plugin Scratch Chat para OpenCode Rune. Si todavía no tienes el repositorio, clona primero https://github.com/javicordero/opencode-rune-scratch-chat (o descarga y descomprime su archivo comprimido). Después copia la carpeta del plugin (la raíz del repositorio, la que contiene plugin.toml) en %APPDATA%\rune-opencode\plugins\scratch-chat\, creando la carpeta si hace falta y dejando plugin.toml directamente dentro de ella. No borres nada fuera de %APPDATA%\rune-opencode\plugins\scratch-chat\. Cuando termines, avísame de que debo reiniciar OpenCode Rune y aceptar el aviso de confianza (Enable plugin "Scratch Chat"? -> Enable).
+Instala el plugin Scratch Chat para OpenCode Rune. Si todavía no tienes el repositorio, clona primero https://github.com/javicordero/opencode-rune-scratch-chat (o descarga y descomprime su archivo comprimido). Después copia la carpeta del plugin (la raíz del repositorio, la que contiene plugin.toml) en la carpeta de plugins de Rune: %APPDATA%\rune-opencode\plugins\scratch-chat en Windows, ~/Library/Application Support/rune-opencode/plugins/scratch-chat en macOS, o ${XDG_DATA_HOME:-~/.local/share}/rune-opencode/plugins/scratch-chat en Linux; crea la carpeta si hace falta y deja plugin.toml directamente dentro de ella. No borres nada fuera de esa carpeta del plugin. Cuando termines, avísame de que debo reiniciar OpenCode Rune y aceptar el aviso de confianza (Enable plugin "Scratch Chat"? -> Enable).
 ```
 
 ### Instalar desde un clon o un zip
@@ -130,22 +138,28 @@ Desde un clon del repositorio, el script hace la copia:
 powershell -NoProfile -File scripts\install.ps1
 ```
 
-Instala en `%APPDATA%\rune-opencode\plugins\scratch-chat` copiando solo lo que la app carga en
-tiempo de ejecución: `plugin.toml`, `init.js`, `app.js`, `src\`, `locales\` y ambos README. `-Source`
-apunta a un zip descomprimido, `-Data` a otro perfil de Rune, `-Force` actualiza una instalación
-existente en su sitio y `-WhatIf` la previsualiza:
+```sh
+scripts/install.sh
+```
+
+Instala en la carpeta de plugins de Rune según el SO (arriba) copiando solo lo que la app carga en
+tiempo de ejecución: `plugin.toml`, `init.js`, `app.js`, `src/`, `locales/` y ambos README. Los dos
+scripts aceptan las mismas opciones: `-Source`/`--source` apunta a un zip descomprimido,
+`-Data`/`--data` a otro perfil de Rune, `-Force`/`--force` actualiza una instalación existente en
+su sitio y `-WhatIf`/`--dry-run` la previsualiza:
 
 ```powershell
 powershell -NoProfile -File scripts\install.ps1 -Source "$env:TEMP\scratch-chat" -Force -WhatIf
 ```
 
-O copia a mano: crea `%APPDATA%\rune-opencode\plugins\scratch-chat\` y pon dentro `plugin.toml`,
-`init.js`, `app.js`, `src\` y `locales\`, con `plugin.toml` directamente dentro - no un nivel más
+O copia a mano: crea la carpeta de plugins de Rune según el SO y pon dentro `plugin.toml`,
+`init.js`, `app.js`, `src/` y `locales/`, con `plugin.toml` directamente dentro - no un nivel más
 abajo. Después reinicia Rune.
 
-Para actualizar, reemplaza esos archivos (`-Force` lo hace); tus ajustes y conversaciones viven en
-otro sitio y se conservan. Para desinstalarlo, [scripts/uninstall.ps1](scripts/uninstall.ps1)
-elimina la carpeta del plugin y conserva la raíz de trabajo salvo que pases `-RemoveWorkspaces`.
+Para actualizar, reemplaza esos archivos (`-Force`/`--force` lo hace); tus ajustes y conversaciones
+viven en otro sitio y se conservan. Para desinstalarlo en Windows,
+[scripts/uninstall.ps1](scripts/uninstall.ps1) elimina la carpeta del plugin y conserva la raíz de
+trabajo salvo que pases `-RemoveWorkspaces`; en macOS y Linux, borra la carpeta del plugin a mano.
 
 ### El aviso de confianza
 
@@ -241,8 +255,9 @@ paso de compilación, sin bundler y sin `dist` que copiar.
   no hay división main/renderer ni puente Ipc por el que pasar llamadas, a diferencia del plugin de
   OpenCode Desktop V2, que vive en un host de dos procesos.
 - **El sistema de archivos del host.** El plugin no abre ningún archivo: `src/fs.js` pide al
-  servicio `Process` del host que ejecute `cmd.exe`, `robocopy` y `git`, porque las APIs de archivos
-  del workspace están limitadas al workspace activo y la raíz scratch vive fuera de él.
+  servicio `Process` del host que ejecute las herramientas de shell de la plataforma (`cmd.exe` y
+  `robocopy` en Windows, `sh` en macOS y Linux) y `git`, porque las APIs de archivos del workspace
+  están limitadas al workspace activo y la raíz scratch vive fuera de él.
 - **El servidor HTTP del host.** Las llamadas de sesión y proyecto pasan por `Server.RequestAsync`,
   que ya conoce la dirección y la autenticación del servidor; el plugin no abre ninguna conexión
   propia.

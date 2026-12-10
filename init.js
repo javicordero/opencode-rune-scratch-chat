@@ -1,6 +1,7 @@
 // Wiring only: services in, modules out. Every rule lives in src/*.js.
 const plugin = require("@opencode/plugin");
 
+const paths = require("./src/paths");
 const { createFs } = require("./src/fs");
 const { createSdk } = require("./src/sdk");
 const { createState } = require("./src/state");
@@ -61,6 +62,13 @@ module.exports = plugin.defineWindow((ctx) => {
     const I18n = ctx.GetService("I18n");
     const Contracts = ctx.GetService("Contracts");
     const Commands = ctx.GetService("Commands");
+    const App = ctx.GetService("App");
+
+    // The Rune VM exposes no `process`, so paths cannot detect the host on its own.
+    // AppService.Platform is "windows" | "macos" | "linux" | "web"; paths normalises it
+    // (a "web" build keeps the default rules) and fs accepts the same spelling.
+    const platform = App.Platform;
+    paths.configurePlatform(platform);
 
     // One signal for everything the plugin draws: settings, the session list, the group name.
     const Changed = ctx.CreateSignal();
@@ -72,7 +80,7 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     };
 
-    const fs = createFs(Process);
+    const fs = createFs(Process, { platform });
     const sdk = createSdk(Server);
     const state = createState({ Store, Changed });
     const workspaces = createWorkspaces({ sdk, fs, state, Layout, Sessions, now: () => Date.now() });

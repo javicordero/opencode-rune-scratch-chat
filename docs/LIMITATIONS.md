@@ -23,8 +23,10 @@ would also split the group, which is the opposite of what this plugin is for.
 ## 2. `AGENTS.md` and `opencode.json` at the root reach every conversation
 
 **What happens.** Instructions and configuration are discovered by walking upward. A file at the root
-of `%LOCALAPPDATA%\Scratch Chat` applies to every chat under it. Because `%LOCALAPPDATA%` lives under
-your user profile, a file at the profile or `$HOME` level reaches them too.
+of the Scratch Chat folder applies to every chat under it: `%LOCALAPPDATA%\Scratch Chat` on Windows,
+`~/Library/Application Support/Scratch Chat` on macOS, and `$XDG_DATA_HOME/Scratch Chat` (or
+`~/.local/share/Scratch Chat` when it is unset) on Linux. Because all of those live under your user
+profile, a file at the profile or `$HOME` level reaches them too.
 
 **Why.** The host walks ancestors up to the git root (or to the home directory when the chat sits
 under home), and it walks to the filesystem root looking for `opencode.json`.
@@ -53,7 +55,8 @@ server process ends. Deleting the session does not release the folder, so it can
 enough to release it.
 
 **What you can do.** Restart the app (close and reopen OpenCode Rune) and remove the folder, or
-remove it in Explorer. The plugin does not retry by itself: it keeps no background work.
+remove it in Explorer on Windows (your file manager elsewhere). The plugin does not retry by itself:
+it keeps no background work.
 
 ## 5. A conversion keeps the source and can leave the agent behind
 
@@ -80,15 +83,35 @@ what makes the plugin useful.
 **What you can do.** Use the host's own permission settings per session or per project when you need
 to restrict something; do not rely on this plugin for it.
 
-## 7. Windows first
+## 7. Windows is verified; macOS and Linux are declared but unvalidated
 
-**What happens.** Paths, reserved names, quoting and `robocopy` are written and tested for Windows.
-The code avoids crashing elsewhere, but nothing on macOS or Linux is verified, and the file layer
-shells out to `cmd.exe`.
+**What happens.** `plugin.toml` declares `os = ["windows", "macos", "linux"]` (contract 1.15), so a
+macOS or Linux host now loads the plugin instead of refusing it. Only Windows has been verified
+live: the POSIX twin tests of the file layer are skipped on Windows, and the plugin has never been
+loaded by OpenCode Rune on macOS or Linux. Treat those two platforms as untested.
 
-**Why.** The host is Windows-first here and so is every check done so far.
+**Why.** The code is split by platform, but the host here is Windows and every live check was done
+there. The file layer runs `cmd.exe`/`robocopy` on Windows and `sh` (`test`, `ls`, `mkdir`, `rm`,
+`cp`) on POSIX; Rune's plugin runtime exposes no Node `fs`/`path` or `process`, so `fs/promises` is
+not an option. The platform reaches the plugin from the host's App service (`App.Platform`),
+injected in `init.js`. The path helpers keep per-platform rules (absolute `/…` on POSIX, `C:\` and
+UNC on Windows) and `parentPath` keeps the leading `/` on POSIX. Windows reserved names are
+rejected on every OS on purpose: a folder created on one OS can be opened on Windows. On macOS,
+path comparison is exact (case-sensitive, no Unicode normalisation), a deliberate decision that
+diverges from V2 and is documented in `src/paths.js`; see §17.
 
-**What you can do.** Use it on Windows. On another platform, expect it not to work.
+**Deleting and copying.** `removeTree` refuses a whole volume root on both families: a drive or UNC
+share on Windows (`C:\`, `\\server\share`) and `/` on POSIX. `copyTree` never overwrites: the
+destination must be missing or an empty directory. On Windows `robocopy` is the main path, with
+`xcopy` only as a fallback when robocopy cannot start at all.
+
+**Installing and validating.** The install scripts are `scripts/install.ps1` on Windows and
+`scripts/install.sh` on POSIX. There is no `validate.sh` yet: the headless harness exists only as
+`scripts/validate.ps1`, so a POSIX host has no equivalent automated check.
+
+**What you can do.** Use it on Windows. On macOS or Linux, expect rough edges: install with
+`scripts/install.sh`, keep real work out of the chats until you have tested the flows yourself, and
+report what breaks. A live run on the platform is the missing validation.
 
 ## 8. The group only looks grouped when you group by project
 
@@ -191,7 +214,7 @@ they are in the app menu.
 **Why.** The app menu is macOS's alone (`apps/desktop/src/shell/menus/app_menu.rs`); the plugin
 registers under `menu: "app"` on macOS and `menu: "file"` elsewhere.
 
-**What you can do.** Nothing to fix: use the palette or the shortcuts on Windows.
+**What you can do.** Nothing to fix: use the palette or the shortcuts on Windows and Linux.
 
 ## 16. `joinPath` does not validate
 
@@ -221,6 +244,13 @@ covered; folding the filesystem's alias rules is a project of its own.
 
 **What you can do.** Avoid `\\?\`/`\\.\` in the settings page, and prefer one spelling of a folder.
 The free-name probe (`exists`) still catches the collision that matters when a folder is created.
+
+**macOS compares exactly.** The rules on macOS compare paths case-sensitively and without Unicode
+normalisation, although APFS is usually case-insensitive and stores names in NFC. Two spellings of
+the same folder can therefore compare as different, and a root check may not recognise its own
+folder written another way. This is deliberate and documented in `src/paths.js`; it diverges from
+V2, which folds case on Darwin. The direction is safe - two distinct folders are never conflated -
+but it can miss a match.
 
 ## 18. `workspaceName` caps at `-999`, and the free-name loop stops at 50 attempts
 

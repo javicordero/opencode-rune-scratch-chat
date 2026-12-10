@@ -6,8 +6,8 @@
 .DESCRIPTION
     Writes dist\scratch-chat-<version>.zip with everything needed to install and use the plugin:
     plugin.toml, init.js, app.js, src\, locales\, icons\ when present, LICENSE, README.md,
-    README.es.md and scripts\install.ps1. test\, docs\, types\, the other scripts (pack, validate,
-    uninstall), dist\, node_modules and screenshots are never included.
+    README.es.md, scripts\install.ps1 and scripts\install.sh. test\, docs\, types\, the other
+    scripts (pack, validate, uninstall), dist\, node_modules and screenshots are never included.
 
     Entries are written in a fixed order with a fixed timestamp, so the same tree produces
     the same archive.
@@ -112,6 +112,7 @@ $files.Add("LICENSE")
 $files.Add("README.md")
 $files.Add("README.es.md")
 $files.Add("scripts/install.ps1")
+$files.Add("scripts/install.sh")
 
 foreach ($relative in $files) {
     $full = Join-Path $sourceRoot ($relative -replace '/', '\')
@@ -216,7 +217,7 @@ if (-not $sameSet) {
 }
 $forbidden = @($names | Where-Object {
     ($_ -like "docs/*") -or ($_ -like "test/*") -or ($_ -like "types/*") -or
-    (($_ -like "scripts/*") -and ($_ -cne "scripts/install.ps1")) -or
+    (($_ -like "scripts/*") -and ($_ -cne "scripts/install.ps1") -and ($_ -cne "scripts/install.sh")) -or
     ($_ -like "node_modules/*") -or ($_ -like "*/node_modules/*") -or
     ($_ -like "dist/*") -or ($_ -like ".git/*") -or ($_ -like "*.log")
 })

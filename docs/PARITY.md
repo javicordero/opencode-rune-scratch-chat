@@ -248,7 +248,7 @@ paints no field. In the Start New Project dialog every check error paints the na
 | Conversation folder | `<root>\<YYYY-MM-DD>-<slug>` | Local date; slug from the draft prompt or title; `-2`, `-3`… on collision |
 | Group name | `Scratch Chats` | The root project's name, set once |
 
-On non-Windows the root falls back to `$HOME`; the plugin is Windows-first.
+The default root is the OS data folder plus `Scratch Chat`, joined with `paths.joinPath`: `%LOCALAPPDATA%\Scratch Chat` on Windows, `~/Library/Application Support/Scratch Chat` on macOS and `${XDG_DATA_HOME:-~/.local/share}/Scratch Chat` on Linux. The table above keeps the Windows example.
 
 ### 7.2 Rules
 

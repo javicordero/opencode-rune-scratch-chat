@@ -11,7 +11,6 @@ Source code and issues:
 ### Related plugins
 
 - [Scratch Chat for OpenCode Desktop (V2)](https://github.com/javicordero/opencode-scratch-chat) - the sibling plugin, for the desktop app.
-- [Scratch Chat for Rune](https://github.com/javicordero/opencode-rune-scratch-chat) - this plugin.
 
 ## Why Scratch Chat
 
@@ -83,7 +82,7 @@ Shift. New project also avoids `mod+alt+p`, which the host binds to DemoPause of
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Root folder | `%LOCALAPPDATA%\Scratch Chat` | Where scratch chats live. Created on first use; change it at any time. **Show** opens it in Explorer, **Change** picks another folder. |
+| Root folder | The OS data folder: `%LOCALAPPDATA%\Scratch Chat` on Windows, `~/Library/Application Support/Scratch Chat` on macOS, `${XDG_DATA_HOME:-~/.local/share}/Scratch Chat` on Linux | Where scratch chats live. Created on first use; change it at any time. **Show** opens it in your file manager, **Change** picks another folder. |
 | Initialize Git in new projects | On | Runs `git init` when the New Project flow creates a folder. Off creates the folder without a repository and without a warning. |
 | Show actions in the titlebar | Off | Adds the two titlebar pills. Enable it if you use horizontal tabs; in the vertical layout the same actions also appear at the foot of the sidebar. |
 | New scratch chat shortcut | - | Display only; change or clear the chord in Settings › Shortcuts. |
@@ -96,26 +95,34 @@ These preferences live in the plugin's own stores, `settings` and `bookkeeping` 
 
 - **OpenCode Rune** with the plugin contract **1.15** or newer (`contract = "1.15"` in
   `plugin.toml`; a newer 1.x host runs it).
-- **Windows 10/11.** The filesystem layer shells out to `cmd.exe` and `robocopy`; other platforms
-  are not tested and not supported (the code avoids crashing elsewhere, but nothing there is
-  verified).
+- **Windows, macOS or Linux.** `plugin.toml` declares `os = ["windows", "macos", "linux"]`.
+  Only Windows has been verified live; macOS and Linux are supported in code but still pending
+  real validation.
 - **Git** on `PATH`. It initializes the root repository, the target of a conversion and the
   repository of a new project.
-- **PowerShell 5.1** or newer, only for the scripts in `scripts\`.
+- **Windows:** `cmd.exe` and `robocopy` ship with the OS, and **PowerShell 5.1** or newer runs the
+  `.ps1` scripts in `scripts\`.
+- **macOS and Linux:** `sh`, `bash` and **Git** run [scripts/install.sh](scripts/install.sh)
+  (Git Bash is also valid on Windows).
 
 ## Install
 
-It is a per-user install and needs no administrator rights: everything goes under your own
-`%APPDATA%`. There are three routes - the dev loop, `scripts\install.ps1` and a manual copy -
-followed by the trust prompt. [docs/INSTALL.md](docs/INSTALL.md) has the long form, plus the
-uninstall and troubleshooting.
+It is a per-user install and needs no administrator rights: the plugin folder goes into Rune's
+data folder for your OS: `%APPDATA%\rune-opencode\plugins\scratch-chat` on Windows,
+`~/Library/Application Support/rune-opencode/plugins/scratch-chat` on macOS and
+`${XDG_DATA_HOME:-~/.local/share}/rune-opencode/plugins/scratch-chat` on Linux.
+
+From a clone or an unpacked zip, the script does the copy: `scripts/install.ps1` on Windows or
+`scripts/install.sh` on macOS and Linux. You can also copy the folder by hand. Then restart Rune
+and accept the trust prompt; `--plugin-dir` is only for development.
+[docs/INSTALL.md](docs/INSTALL.md) has the long form, plus the uninstall and troubleshooting.
 
 ### Install with your AI agent
 
 Copy this prompt into your AI agent:
 
 ```text
-Install the Scratch Chat plugin for OpenCode Rune. If you do not have the repository yet, clone https://github.com/javicordero/opencode-rune-scratch-chat (or download and unpack its archive) first. Then copy the plugin folder (the repository root, the one with plugin.toml) to %APPDATA%\rune-opencode\plugins\scratch-chat\, creating the folder if needed and leaving plugin.toml directly inside it. Do not delete anything outside %APPDATA%\rune-opencode\plugins\scratch-chat\. When you finish, tell me to restart OpenCode Rune and to accept the trust prompt (Enable plugin "Scratch Chat"? -> Enable).
+Install the Scratch Chat plugin for OpenCode Rune. If you do not have the repository yet, clone https://github.com/javicordero/opencode-rune-scratch-chat (or download and unpack its archive) first. Then copy the plugin folder (the repository root, the one with plugin.toml) into Rune's plugin folder: %APPDATA%\rune-opencode\plugins\scratch-chat on Windows, ~/Library/Application Support/rune-opencode/plugins/scratch-chat on macOS, or ${XDG_DATA_HOME:-~/.local/share}/rune-opencode/plugins/scratch-chat on Linux; create the folder if needed and leave plugin.toml directly inside it. Do not delete anything outside that plugin folder. When you finish, tell me to restart OpenCode Rune and to accept the trust prompt (Enable plugin "Scratch Chat"? -> Enable).
 ```
 
 ### Install from a clone or a zip
@@ -126,22 +133,28 @@ From a clone of the repository, the script does the copy:
 powershell -NoProfile -File scripts\install.ps1
 ```
 
-It installs into `%APPDATA%\rune-opencode\plugins\scratch-chat`, copying only what the app loads at
-runtime: `plugin.toml`, `init.js`, `app.js`, `src\`, `locales\` and both READMEs. `-Source` points
-at an unpacked zip, `-Data` at another Rune profile, `-Force` updates an existing install in place
-and `-WhatIf` previews it:
+```sh
+scripts/install.sh
+```
+
+It installs into Rune's plugin folder for your OS (above), copying only what the app loads at
+runtime: `plugin.toml`, `init.js`, `app.js`, `src/`, `locales/` and both READMEs. Both scripts
+take the same options: `-Source`/`--source` points at an unpacked zip, `-Data`/`--data` at
+another Rune profile, `-Force`/`--force` updates an existing install in place and
+`-WhatIf`/`--dry-run` previews it:
 
 ```powershell
 powershell -NoProfile -File scripts\install.ps1 -Source "$env:TEMP\scratch-chat" -Force -WhatIf
 ```
 
-Or copy by hand: create `%APPDATA%\rune-opencode\plugins\scratch-chat\` and put `plugin.toml`,
-`init.js`, `app.js`, `src\` and `locales\` in it, with `plugin.toml` directly inside - not one level
-deeper. Then restart Rune.
+Or copy by hand: create Rune's plugin folder for your OS and put `plugin.toml`, `init.js`,
+`app.js`, `src/` and `locales/` in it, with `plugin.toml` directly inside - not one level deeper.
+Then restart Rune.
 
-To update, replace those files (`-Force` does it); your settings and conversations live elsewhere
-and stay. To remove it, [scripts/uninstall.ps1](scripts/uninstall.ps1) deletes the plugin folder and
-keeps the workspace root unless you pass `-RemoveWorkspaces`.
+To update, replace those files (`-Force`/`--force` does it); your settings and conversations live
+elsewhere and stay. To remove it on Windows, [scripts/uninstall.ps1](scripts/uninstall.ps1) deletes
+the plugin folder and keeps the workspace root unless you pass `-RemoveWorkspaces`; on macOS and
+Linux, delete the plugin folder by hand.
 
 ### The trust prompt
 
@@ -235,8 +248,9 @@ step, no bundler and no `dist` to copy.
   main/renderer split and no Ipc bridge to marshal calls across, unlike the two-process OpenCode
   Desktop V2 plugin.
 - **The host's filesystem.** The plugin never opens a file itself: `src/fs.js` asks the host's
-  `Process` service to run `cmd.exe`, `robocopy` and `git`, because the workspace file APIs are
-  confined to the active workspace and the scratch root lives outside it.
+  `Process` service to run the platform's shell tools (`cmd.exe` and `robocopy` on Windows, `sh`
+  on macOS and Linux) and `git`, because the workspace file APIs are confined to the active
+  workspace and the scratch root lives outside it.
 - **The host's HTTP server.** Session and project calls go through `Server.RequestAsync`, which
   already knows the server's address and authentication; the plugin opens no connection of its
   own.
