@@ -42,9 +42,7 @@ Chat es código abierto (MIT).
 
 ## Demo
 
-> **Vídeo pendiente.** Todavía no se ha publicado ninguna grabación de demostración.
-
-<!-- Cuando exista la grabación, sustituye el aviso por el enlace o el embed del vídeo. -->
+![Demo de Scratch Chat](docs/media/scratch-chat-rune-teaser.gif)
 
 ## Acciones y atajos
 

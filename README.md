@@ -40,9 +40,7 @@ root, and a project can be started at any time. Scratch Chat is open source (MIT
 
 ## Demo
 
-> **Video pending.** No demo recording has been published yet.
-
-<!-- When the recording exists, replace the placeholder with the video link or embed. -->
+![Scratch Chat demo](docs/media/scratch-chat-rune-teaser.gif)
 
 ## Actions and shortcuts
 
