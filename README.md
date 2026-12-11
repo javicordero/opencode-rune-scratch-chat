@@ -45,7 +45,7 @@ No switching tools. No copying prompts. No losing context.
 Copy and paste this prompt into your agent:
 
 ```text
-Install the Scratch Chat plugin for OpenCode Rune from https://github.com/javicordero/opencode-rune-scratch-chat using the installation script for my operating system. Preserve my existing configuration and workspaces. When finished, tell me to restart Rune and accept the plugin trust prompt.
+Install the Scratch Chat OpenCode plugin for Rune from https://github.com/javicordero/opencode-rune-scratch-chat using the installation script for my operating system. Preserve my existing configuration and workspaces. When finished, tell me to restart Rune and accept the plugin trust prompt.
 ```
 
 ### Manual installation
