@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Deprecated.** Scratch Chat for native OpenCode Desktop (Rune) is now maintained in [opencode-scratch-chat](https://github.com/javicordero/opencode-scratch-chat). Use its installation instructions. To update an existing Rune installation, select the same profile and use `--force` (Linux) or `-Force` (Windows). The documentation below is for version 0.1.0.
+
 <h1 align="center">Scratch Chat</h1>
 
 <p align="center"><strong>Start with a conversation, end with a project.</strong></p>
@@ -16,7 +19,7 @@
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="README.es.md">Español</a> ·
-  <a href="https://github.com/javicordero/opencode-scratch-chat">Desktop V2 version</a>
+  <a href="https://github.com/javicordero/opencode-scratch-chat">Scratch Chat 2.x</a>
 </p>
 
 By default, OpenCode requires you to start every session within a project.
