@@ -2,7 +2,7 @@
 
 Status: specification read from the code at version 0.1.0 (`plugin.toml`, contract 1.15). It describes
 what the user sees so another team can rebuild it without this repository. `mod` is `Ctrl` on
-Windows and Linux and `Cmd` on macOS.
+Windows and Linux.
 
 The plugin is a native OpenCode Rune plugin: the host draws the window, the sidebar, the menus and
 the capsule; the plugin only fills slots with `@opencode/ui` nodes. Section 8 lists the parts that
@@ -23,7 +23,7 @@ depend on that host and cannot be carried to another one.
 | Sidebar section (`sidebar.section`, order 10) | Two action rows above the session list: "New scratch session" and "New project", each mounting its shortcut chip while hovered | `src/ui.js` (`AddSlot`) | The sidebar exists. In a horizontal layout there is no sidebar. |
 | Titlebar items (`AddTitlebarItem`, ids `new-chat` then `new-project`) | Two pills: "New chat" (`prompt`) and "New project" (`grid-plus`), with the same handlers as the sidebar rows; their accessible name adds the effective shortcut in parentheses | `src/ui.js` | Hidden by default (`showTitlebarActions` is off). When the switch is on: horizontal, at the titlebar's end after the host's `+`; vertical (side tabs), at the foot of the sidebar, repeating the two sidebar rows. |
 | Composer pill (`AddComposerPill`, id `convert-pill`, order 5) | The "Convert" capsule with `folder-add-left` | `src/ui.js` | The pill's session is the root itself or a folder strictly inside it, and is not busy |
-| ≡ menu (app menubar, items order 10-12) | New scratch session, New project, Convert to Project | `src/menubar.js` (app half) | Always on macOS (`menu: "app"`); on Windows and Linux only File…Help exists (`menu: "file"`) |
+| ≡ menu (app menubar, items order 10-12) | New scratch session, New project, Convert to Project | `src/menubar.js` (app half) | On Windows and Linux only File…Help exists (`menu: "file"`) |
 | Command palette (4 commands, group "Scratch Chats", order 10-13) | New, project, convert, settings | `src/commands.js` | Convert is enabled only while its predicate holds |
 | Settings page (`scratch-chat-settings`) | Root path + Show/Change, Init Git switch, titlebar-actions switch (manual override, off by default), two keybind rows | `src/ui.js` (`AddSettingsPage`) | Always |
 | Dialog `start-project` | Name and location fields, path preview, Create project | `src/ui.js` (`AddDialog`) | Opened by sidebar row 2, the ≡ item or the palette command |
@@ -185,15 +185,15 @@ All are host icon names: another host needs its own mapping.
 
 ## 5. Shortcuts
 
-`mod` = `Ctrl` (Windows/Linux) or `Cmd` (macOS). These are the defaults in `src/keybinds.js`; the
+`mod` = `Ctrl` (Windows/Linux). These are the defaults in `src/keybinds.js`; the
 user can change them in Settings › Shortcuts.
 
-| Action | Command id | Windows / Linux | macOS | Where it shows |
-| --- | --- | --- | --- | --- |
-| New scratch chat | `scratch-chat.new` | `Ctrl+Alt+Shift+N` | `Cmd+Alt+Shift+N` | Palette, ≡ menu chip, sidebar row chip (hover), titlebar item accessible name, plugin settings page (keybind row), Settings › Shortcuts |
-| Start New Project | `scratch-chat.project` | `Ctrl+Alt+Shift+M` | `Cmd+Alt+Shift+M` | Palette, ≡ menu chip, sidebar row chip (hover), titlebar item accessible name, Settings › Shortcuts |
-| Convert to Project | `scratch-chat.convert` | `Ctrl+Shift+C` | `Cmd+Shift+C` | Palette, ≡ menu chip, plugin settings page (keybind row), Settings › Shortcuts |
-| Scratch Chat Settings | `scratch-chat.settings` | none | none | Palette, Settings › Shortcuts |
+| Action | Command id | Windows / Linux | Where it shows |
+| --- | --- | --- | --- |
+| New scratch chat | `scratch-chat.new` | `Ctrl+Alt+Shift+N` | Palette, ≡ menu chip, sidebar row chip (hover), titlebar item accessible name, plugin settings page (keybind row), Settings › Shortcuts |
+| Start New Project | `scratch-chat.project` | `Ctrl+Alt+Shift+M` | Palette, ≡ menu chip, sidebar row chip (hover), titlebar item accessible name, Settings › Shortcuts |
+| Convert to Project | `scratch-chat.convert` | `Ctrl+Shift+C` | Palette, ≡ menu chip, plugin settings page (keybind row), Settings › Shortcuts |
+| Scratch Chat Settings | `scratch-chat.settings` | none | Palette, Settings › Shortcuts |
 
 The plugin settings page draws keybind rows only for New scratch chat and Convert to Project;
 the other two appear in the palette and in Settings › Shortcuts.
@@ -248,7 +248,7 @@ paints no field. In the Start New Project dialog every check error paints the na
 | Conversation folder | `<root>\<YYYY-MM-DD>-<slug>` | Local date; slug from the draft prompt or title; `-2`, `-3`… on collision |
 | Group name | `Scratch Chats` | The root project's name, set once |
 
-The default root is the OS data folder plus `Scratch Chat`, joined with `paths.joinPath`: `%LOCALAPPDATA%\Scratch Chat` on Windows, `~/Library/Application Support/Scratch Chat` on macOS and `${XDG_DATA_HOME:-~/.local/share}/Scratch Chat` on Linux. The table above keeps the Windows example.
+The default root is the OS data folder plus `Scratch Chat`, joined with `paths.joinPath`: `%LOCALAPPDATA%\Scratch Chat` on Windows and `${XDG_DATA_HOME:-~/.local/share}/Scratch Chat` on Linux. The table above keeps the Windows example.
 
 ### 7.2 Rules
 
@@ -277,9 +277,6 @@ The default root is the OS data folder plus `Scratch Chat`, joined with `paths.j
   `Contracts.Provide`. The contract is per window: if several windows provide it, the last one wins,
   and it is withdrawn when that window closes. Without an active provider the menu items degrade
   quietly (the Convert item disables).
-- **`menu: "app"` is macOS-only.** Windows and Linux draw only File…Help in the ≡ popup
-  (`apps/desktop/src/shell/menus/app_menu.rs`: "the app menu is macOS's alone"), so the three items go
-  under `file` there; on Windows the ≡ shows Archivo…Ayuda.
 - **AltGr on Windows.** A plain `Ctrl+Alt+<letter>` chord reaches a focused editor as text, so no
   default bind uses that shape (citations in section 5).
 - **Animation.** The section is a plugin slot mounted without a wrapper: `enter: "fade"` starts its

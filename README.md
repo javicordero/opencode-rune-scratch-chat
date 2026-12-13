@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-242424?style=flat-square&labelColor=161616"></a>
-  <a href="docs/INSTALL.md"><img alt="Platforms: Windows, macOS, Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-242424?style=flat-square&labelColor=161616"></a>
+  <a href="docs/INSTALL.md"><img alt="Platforms: Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-242424?style=flat-square&labelColor=161616"></a>
   <a href="docs/LIMITATIONS.md"><img alt="Verified on Windows" src="https://img.shields.io/badge/verified%20on-Windows-242424?style=flat-square&labelColor=161616"></a>
   <a href="plugin.toml"><img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-242424?style=flat-square&labelColor=161616"></a>
   <a href="plugin.toml"><img alt="Plugin contract 1.15" src="https://img.shields.io/badge/contract-1.15-242424?style=flat-square&labelColor=161616"></a>
@@ -63,7 +63,7 @@ cd opencode-rune-scratch-chat
 powershell -NoProfile -File scripts/install.ps1
 ```
 
-**macOS and Linux**
+**Linux**
 
 ```sh
 bash scripts/install.sh
@@ -88,10 +88,10 @@ You can also change the scratch workspace location, configure Git initialization
 ## Compatibility
 
 - OpenCode Rune with plugin contract 1.15 or a compatible newer 1.x version.
-- Windows, macOS and Linux.
+- Windows and Linux.
 - Git installed.
 
-Currently verified on Windows. macOS and Linux are pending manual validation.
+Currently verified on Windows. Linux is pending manual validation.
 
 Scratch workspaces provide organizational separation, not a security sandbox.
 

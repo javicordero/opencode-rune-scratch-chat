@@ -18,19 +18,19 @@ edited by several workers, so anchor on the symbol when a line has moved.
 | Host contract in the installed app's declarations | `1.19` | `types/opencode.d.ts:1` |
 | Installed app build | `0.0.0-dev-1428`, channel `dev` | `%LOCALAPPDATA%\Programs\OpenCode Rune\opencode-cli.version`, `...\install.json` |
 | Verdict | Supported: same major, plugin minor 15 ≤ host minor 19 | `crates/opencode-plugin-spec/src/version.rs:51-57` |
-| Platform gate | `windows`, `macos`, `linux` (no `web`) | `plugin.toml` (`os`) |
+| Platform gate | `windows`, `linux` (no `web`) | `plugin.toml` (`os`) |
 
 The contract is `MAJOR.MINOR`. A plugin names the contract it *targets*; the host decides whether
 it runs it. "Minimum supported" here is the manifest's promise about the oldest host the plugin is
 meant to run on, not a switch that hides newer APIs: today's host is 1.19 and the plugin uses it as
 a 1.19 host.
 
-Platforms: the code supports the three desktop operating systems. `init.js` reads `App.Platform`
+Platforms: the code supports Linux and Windows. `init.js` reads `App.Platform`
 and calls `paths.configurePlatform` (`init.js:70-71`), `src/paths.js` applies per-platform rules
 (`src/paths.js:89-97`), and `src/fs.js` has a POSIX branch (`sh` with `test`, `ls`, `mkdir -p`,
 `rm -rf`, `cp -R -p -n`) beside the Windows one (`cmd.exe`, `robocopy`). `plugin.toml` therefore
-lists `windows`, `macos` and `linux`; `web` is excluded. Only Windows has been verified live:
-macOS and Linux are pending real validation.
+lists `windows` and `linux`; `web` is excluded. Only Windows has been verified live:
+Linux is pending real validation.
 
 ## 2. How Rune negotiates the contract
 
@@ -50,7 +50,7 @@ Extensions › Plugins shows it as failed (`apps/desktop/src/plugin_host/ui/insp
 The manifest also gates `os` and `channels`: a mismatch is also a refusal, with the message "Not
 for this operating system" (`apps/desktop/src/plugin_host/runtime/boot.rs:730-731`;
 `crates/opencode-plugin-runtime/src/boot.rs:129-139`). A host outside `os` (today `web`) refuses
-to load the plugin; it does not run it degraded. The manifest currently allows macOS and Linux,
+to load the plugin; it does not run it degraded. The manifest allows Linux and Windows,
 but only Windows has been verified live. Trust is a separate gate: an installed plugin asks
 before its first run, while `--plugin-dir` does not
 (`crates/opencode-plugin-spec/docs/writing-a-plugin.md`, "Run and install it").
@@ -400,7 +400,7 @@ Only the installed host has been exercised. "Not tested" is not "known broken"; 
 |---|---|---|---|---|---|
 | 1.19 | `0.0.0-dev-1428` | Windows 10/11 | dev | 0.1.0 | In use; the only verified configuration |
 | 1.15–1.18 | any 1.x | Windows | any | 0.1.0 | Not tested; expected to run (declared floor 1.15) |
-| 1.19 | any | macOS / Linux | any | 0.1.0 | Supported in code and allowed by the manifest; pending real validation |
+| 1.19 | any | Linux | any | 0.1.0 | Supported in code and allowed by the manifest; pending real validation |
 | 1.19 | any | web | any | 0.1.0 | Refused: `web` is not in `os` (`apps/desktop/src/plugin_host/runtime/boot.rs:730-731`) |
 | < 1.15 | any | Windows | any | 0.1.0 | Not supported: the manifest targets a newer minor; the host may load it but APIs can be missing |
 | 2.x | any | any | any | 0.1.0 | Refused: different major (`crates/opencode-plugin-runtime/src/sources.rs:88-92`) |

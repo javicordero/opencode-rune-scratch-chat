@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Licencia: MIT" src="https://img.shields.io/badge/license-MIT-242424?style=flat-square&labelColor=161616"></a>
-  <a href="docs/INSTALL.md"><img alt="Plataformas: Windows, macOS y Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-242424?style=flat-square&labelColor=161616"></a>
+  <a href="docs/INSTALL.md"><img alt="Plataformas: Windows y Linux" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Linux-242424?style=flat-square&labelColor=161616"></a>
   <a href="docs/LIMITATIONS.md"><img alt="Verificado en Windows" src="https://img.shields.io/badge/verified%20on-Windows-242424?style=flat-square&labelColor=161616"></a>
   <a href="plugin.toml"><img alt="Versión 0.1.0" src="https://img.shields.io/badge/version-0.1.0-242424?style=flat-square&labelColor=161616"></a>
   <a href="plugin.toml"><img alt="Contrato de plugins 1.15" src="https://img.shields.io/badge/contract-1.15-242424?style=flat-square&labelColor=161616"></a>
@@ -63,7 +63,7 @@ cd opencode-rune-scratch-chat
 powershell -NoProfile -File scripts/install.ps1
 ```
 
-**macOS y Linux**
+**Linux**
 
 ```sh
 bash scripts/install.sh
@@ -88,10 +88,10 @@ También puedes cambiar la ubicación del espacio de trabajo scratch, configurar
 ## Compatibilidad
 
 - OpenCode Rune con contrato de plugins 1.15 o una versión 1.x más reciente compatible.
-- Windows, macOS y Linux.
+- Windows y Linux.
 - Git instalado.
 
-Actualmente verificado en Windows. macOS y Linux están pendientes de validación manual.
+Actualmente verificado en Windows. Linux está pendiente de validación manual.
 
 Los espacios de trabajo scratch ofrecen separación organizativa, no un sandbox de seguridad.
 

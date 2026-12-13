@@ -7,18 +7,17 @@ the trust prompt, reload, verification, uninstall and troubleshooting.
 
 ## Platforms
 
-`plugin.toml` declares `os = ["windows", "macos", "linux"]` and `contract = "1.15"`. `web` is
+`plugin.toml` declares `os = ["windows", "linux"]` and `contract = "1.15"`. `web` is
 deliberately left out (the plugin needs a desktop process), so the host only loads it on the
 platforms it declares.
 
 | OS | Status |
 |---|---|
 | Windows | Verified live: the only platform exercised end to end. |
-| macOS | Supported in code (the file layer has a POSIX branch). Not yet validated on a real Mac. |
 | Linux | Supported in code. Not yet validated on a real distribution. |
 
 "Supported in code" means the plugin and its scripts handle the platform, but nothing has been
-run on it yet: treat the first macOS or Linux install as a test, and report what fails.
+run on it yet: treat the first Linux install as a test, and report what fails.
 
 ## Requirements
 
@@ -28,7 +27,7 @@ run on it yet: treat the first macOS or Linux install as a test, and report what
   new or converted project.
 - **Windows:** PowerShell **5.1** or newer for the scripts in `scripts\` (`install.ps1`,
   `uninstall.ps1`, `validate.ps1`; they also run on PowerShell 7).
-- **macOS/Linux:** `bash` for `scripts/install.sh` (it uses bash arrays and process
+- **Linux:** `bash` for `scripts/install.sh` (it uses bash arrays and process
   substitution, so `sh` is not enough).
 - No administrator rights: everything stays in your own user folders.
 
@@ -39,7 +38,6 @@ Rune's data folder (`<Data>`) is per OS, and the plugin always goes to `<Data>/p
 | OS | `<Data>` | Plugin folder | Plugin data |
 |---|---|---|---|
 | Windows | `%APPDATA%\rune-opencode` | `<Data>\plugins\scratch-chat` | `<Data>\plugin-data\scratch-chat` |
-| macOS | `~/Library/Application Support/rune-opencode` | `<Data>/plugins/scratch-chat` | `<Data>/plugin-data/scratch-chat` |
 | Linux | `${XDG_DATA_HOME:-~/.local/share}/rune-opencode` | `<Data>/plugins/scratch-chat` | `<Data>/plugin-data/scratch-chat` |
 
 - `<Data>/plugin-data/scratch-chat` holds the plugin's global stores (settings and
@@ -50,7 +48,6 @@ Rune's data folder (`<Data>`) is per OS, and the plugin always goes to `<Data>/p
   plugin's own lookup ignores a relative one. `install.sh` uses the variable as given.
 - The workspace root with your conversations is a separate folder, `Scratch Chat` inside the
   OS's local app data (`%LOCALAPPDATA%\Scratch Chat` on Windows,
-  `~/Library/Application Support/Scratch Chat` on macOS,
   `${XDG_DATA_HOME:-~/.local/share}/Scratch Chat` on Linux). The install scripts never touch it.
 
 ## 1. Development loop: no install
@@ -66,7 +63,7 @@ $app  = "$env:LOCALAPPDATA\Programs\OpenCode Rune\opencode-desktop.exe"
 & $app --plugin-dir $repo --plugin-hot
 ```
 
-bash (macOS/Linux):
+bash (Linux):
 
 ```bash
 repo="$HOME/opencode-rune-plugins/scratch-chat"   # the folder with plugin.toml
@@ -74,8 +71,7 @@ rune="/path/to/opencode-desktop"                  # the OpenCode (Rune) executab
 "$rune" --plugin-dir "$repo" --plugin-hot
 ```
 
-On macOS the executable is inside the app bundle
-(`/Applications/OpenCode (Rune).app/Contents/MacOS/opencode-desktop`); on Linux use the binary
+On Linux use the binary
 from your AppImage, DEB or RPM install.
 
 - `--plugin-dir` loads the folder as it is on disk: no build step, no copy. It accepts one
@@ -94,7 +90,7 @@ Windows:
 powershell -NoProfile -File scripts\install.ps1
 ```
 
-macOS/Linux:
+Linux:
 
 ```bash
 bash scripts/install.sh
@@ -114,7 +110,7 @@ Both read the plugin id from `plugin.toml` (here `scratch-chat`) and install int
 
 Options:
 
-| Windows (`install.ps1`) | macOS/Linux (`install.sh`) | Default | Meaning |
+| Windows (`install.ps1`) | Linux (`install.sh`) | Default | Meaning |
 |---|---|---|---|
 | `-Source <path>` | `--source <dir>` | the repository root (the parent of `scripts/`) | where to copy from |
 | `-Data <path>` | `--data <dir>` | the OS data folder above | Rune's data folder |
@@ -153,7 +149,6 @@ After installing, restart Rune and accept the trust prompt (sections 4 and 5).
 Installing by hand is the same payload in the same place:
 
 1. Create the plugin folder: `%APPDATA%\rune-opencode\plugins\scratch-chat\` on Windows,
-   `~/Library/Application Support/rune-opencode/plugins/scratch-chat/` on macOS, or
    `${XDG_DATA_HOME:-~/.local/share}/rune-opencode/plugins/scratch-chat/` on Linux.
 2. Copy `plugin.toml`, the root `.js` files (`init.js`, `app.js` and any local module), `src/`
    and `locales/` into it (and `icons/` if the folder has one). `plugin.toml` must sit directly
@@ -230,11 +225,10 @@ your conversations (`%LOCALAPPDATA%\Scratch Chat`) is **never** touched unless y
 `-RemoveWorkspaces`, and that deletes every conversation folder under it after you type
 `DELETE` at the prompt.
 
-macOS and Linux have no uninstall script yet; delete the same two folders by hand:
+Linux has no uninstall script yet; delete the same two folders by hand:
 
 ```bash
 data="${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"   # Linux
-# data="$HOME/Library/Application Support/rune-opencode"    # macOS
 rm -rf "$data/plugins/scratch-chat"        # the plugin
 rm -rf "$data/plugin-data/scratch-chat"    # settings and bookkeeping; skip to keep them
 ```
@@ -247,7 +241,7 @@ lose them. Restart Rune afterwards.
 | Symptom | Likely cause | What to do |
 |---|---|---|
 | The plugin is not listed | the folder is one level too deep or too shallow, Rune was already running, or the install went to another profile folder | check that `plugin.toml` exists at `<Data>/plugins/scratch-chat/plugin.toml` (or the `-Data`/`--data` you passed), restart Rune, then look in Settings > Extensions > Plugins |
-| The install script says the destination already exists | an earlier copy is installed | rerun with `-Force` (Windows) or `--force` (macOS/Linux); settings and conversations are kept |
+| The install script says the destination already exists | an earlier copy is installed | rerun with `-Force` (Windows) or `--force` (Linux); settings and conversations are kept |
 | The install script says a file is missing | an incomplete source or zip (often an old archive without `app.js`) | use a full archive or clone; nothing was copied |
 | The trust prompt returns every start | a file changed after the approval (edit or different version), or two copies of the plugin exist | approve again; keep one copy at one path; do not edit installed files |
 | The prompt was dismissed with "Not now" and nothing works | the plugin is installed but skipped this launch | enable it in Settings > Extensions > Plugins, or relaunch |
@@ -257,7 +251,7 @@ lose them. Restart Rune afterwards.
 | New scratch session does nothing, or the root has no repository | `git` is not on `PATH` | install git, make sure it resolves in a new terminal, restart Rune |
 | The root cannot be created | the OS's local app data folder is not writable | change the root in the plugin's settings page to a folder you own |
 | Linux: the plugin installs somewhere unexpected | `XDG_DATA_HOME` is relative | set it to an absolute path (or unset it) and rerun `install.sh` |
-| macOS/Linux: the plugin fails to load or a file action errors | the platform is supported in code but not yet validated | note the error from Settings > Extensions > Plugins; the POSIX file layer is the first suspect |
+| Linux: the plugin fails to load or a file action errors | the platform is supported in code but not yet validated | note the error from Settings > Extensions > Plugins; the POSIX file layer is the first suspect |
 
 ## 9. Verification harness (Windows)
 
@@ -282,5 +276,5 @@ powershell -ExecutionPolicy Bypass -File .\scripts\validate.ps1
 - Never run a windowed `RUNE_DIRS_ROOT` run: a release build starts no sidecar and would talk
   to your own server.
 
-There is no `validate.sh` yet: on macOS and Linux, verify by hand (section 6) until the harness
+There is no `validate.sh` yet: on Linux, verify by hand (section 6) until the harness
 is ported.

@@ -32,8 +32,8 @@ background polling, no own database.
 | Loaded folders stay **locked on disk** until the location is unloaded; deleting the session is not enough. | The plugin offers no conversation deletion: it never removes an existing conversation folder, and a rollback only drops a folder this call created, before the session move. |
 | `/api/project` rows are permanent (no DELETE; only PATCH). | Never create throwaway root folders: one root, forever. |
 | Workspace file APIs are confined to the **active workspace**; our root lives outside it. | All filesystem work goes through `Process.RunAsync` (git, and `cmd.exe`/`robocopy` on Windows or `sh` on POSIX). |
-| `App.Platform` is `"windows" | "macos" | "linux" | "web"` (`types/opencode.d.ts:10141`). | `init.js` reads it once and passes it to `paths.configurePlatform` and `createFs(Process, {platform})`; on the three desktop platforms nothing guesses the OS, and `web` keeps the defaults (no desktop process). |
-| `App.PluginDataDir()` = `<data>/plugin-data/<id>`; no home/AppData accessor exists. | Read the per-OS data folder once through `Process` and cache it: `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS, `${XDG_DATA_HOME:-~/.local/share}` on Linux (§4.3). |
+| Relevant `App.Platform` values: `"windows" | "linux" | "web"` (`types/opencode.d.ts:10141`). | `init.js` reads it once and passes it to `paths.configurePlatform` and `createFs(Process, {platform})`; on both supported platforms nothing guesses the OS, and `web` keeps the defaults (no desktop process). |
+| `App.PluginDataDir()` = `<data>/plugin-data/<id>`; no home/AppData accessor exists. | Read the per-OS data folder once through `Process` and cache it: `%LOCALAPPDATA%` on Windows and `${XDG_DATA_HOME:-~/.local/share}` on Linux (§4.3). |
 | Sessions in subfolders of a root with `.git` share `projectID` and differ in `subpath`. | The sidebar section can group by `projectID` / by path prefix. |
 
 ## 3. Data layout
@@ -53,7 +53,7 @@ Rules:
 - Folder name: `<YYYY-MM-DD>-<slug>`, slug from the draft's prompt text or `chat`, suffixed
   `-2`, `-3`… on collision. Date is local time.
 - The root itself can host a conversation (the host's own new-session control opens there); Convert moves it out when it is promoted.
-- The diagram is the Windows spelling; on macOS and Linux the default root is under the OS data folder (§4.3).
+- The diagram is the Windows spelling; on Linux the default root is under the OS data folder (§4.3).
 
 ## 4. Modules
 
@@ -100,8 +100,8 @@ delete.locked | delete.failed | convert.sameFolder | http.error | network.error 
 ### 4.2 `src/paths.js` — pure
 
 ```js
-createPathRules(platform)              // pure factory for "win32" | "darwin" | "linux": platform, separator, sameSegment, splitSegments, isInsideRoot, samePath, parentPath, joinPath, validateDirectory
-configurePlatform(platform)            // rebinds the exported helpers to the host: "win32"/"windows", "darwin"/"macos"/"mac", "linux"; false (unchanged) for "web"/unknown
+createPathRules(platform)              // pure factory for "win32" | "linux": platform, separator, sameSegment, splitSegments, isInsideRoot, samePath, parentPath, joinPath, validateDirectory
+configurePlatform(platform)            // rebinds the exported helpers to the host: "win32"/"windows", "linux"; false (unchanged) for "web"/unknown
 currentPlatform()                      // the platform the exported helpers use now
 slugify(text)                          // -> "my-chat"; lowercase a-z0-9, single dashes, <=40, no lead/trail dash
 workspaceName(dateMs, title, taken)    // -> "2026-12-08-my-chat" (+ "-2"… on collision); taken: string[]
@@ -117,13 +117,13 @@ RESERVED_WORDS                         // CON PRN AUX NUL COM1-9 LPT1-9 (case-in
 `validateName` rejects: empty/whitespace; > 64 chars; any of `<>:"/\\|?*` or control chars;
 `%` (cmd expansion); trailing space or dot; a reserved device name (also as `NUL.txt`).
 
-Platform rules live in `createPathRules(platform)`, so the win32, darwin and linux cases all run on any machine (`test/paths.test.js`). `configurePlatform` rebinds the exported helpers and is what `init.js` calls with `App.Platform`; without a call they use `process.platform` when the runtime has one (tests, tooling) and `win32` otherwise, and `web`/unknown values leave them unchanged. `sameSegment` folds case only on win32: macOS APFS is usually case-insensitive but may be case-sensitive, so darwin compares exactly like linux - the safe direction, which never conflates two distinct folders. `parentPath` keeps the separators as written and, on POSIX, the leading `/` (`/home/user` -> `/home`, `/home` -> `/`, `/` -> `""`). `validateDirectory` requires a drive or UNC path on win32 and a leading `/` on POSIX, and rejects wildcards and control characters everywhere.
+Platform rules live in `createPathRules(platform)`, so the win32 and linux cases all run on any machine (`test/paths.test.js`). `configurePlatform` rebinds the exported helpers and is what `init.js` calls with `App.Platform`; without a call they use `process.platform` when the runtime has one (tests, tooling) and `win32` otherwise, and `web`/unknown values leave them unchanged. `sameSegment` folds case only on win32; Linux compares names exactly. `parentPath` keeps the separators as written and, on POSIX, the leading `/` (`/home/user` -> `/home`, `/home` -> `/`, `/` -> `""`). `validateDirectory` requires a drive or UNC path on win32 and a leading `/` on POSIX, and rejects wildcards and control characters everywhere.
 
 ### 4.3 `src/fs.js` — Process only
 
 ```js
 createFs(Process, { platform }) -> {
-  localAppData():     Promise<string | null>     // cached data folder of the OS: %LOCALAPPDATA% | ~/Library/Application Support | ${XDG_DATA_HOME:-~/.local/share}
+  localAppData():     Promise<string | null>     // cached data folder of the OS: %LOCALAPPDATA% | ${XDG_DATA_HOME:-~/.local/share}
   exists(path):       Promise<boolean>           // cmd.exe `if exist` | sh `test -e`
   isDirectory(path):  Promise<boolean>           // cmd.exe `if exist <path>\` | sh `test -d`
   mkdirs(path):       Promise<Result>            // cmd.exe `mkdir` | sh `mkdir -p`
@@ -135,7 +135,7 @@ createFs(Process, { platform }) -> {
 }
 ```
 
-`platform` is optional. `init.js` passes `App.Platform` (`types/opencode.d.ts:10141`, `"windows" | "macos" | "linux" | "web"`); tests and tooling pass nothing and get `process.platform`; with neither, `createFs` probes the host once (`cmd.exe /c exit 0`, then `uname -s`) and defaults to `win32` when nothing answers. The branch is resolved once per instance.
+`platform` is optional. `init.js` passes `App.Platform` (`types/opencode.d.ts:10141`, `"windows" | "linux" | "web"`); tests and tooling pass nothing and get `process.platform`; with neither, `createFs` probes the host once (`cmd.exe /c exit 0`, then `uname -s`) and defaults to `win32` when nothing answers. The branch is resolved once per instance.
 
 Why `Process` and not `fs/promises`: the Rune VM exposes no Node `fs` or `path` module and no `process` global. `require()` resolves only `@opencode/plugin`, `@opencode/ui` and script-relative files (rune-psychoscript's `require.rs`), so `fs/promises` and `path` cannot even be imported. `ProcessService` (`types/opencode.d.ts:9881-9887`) is the only service that can touch arbitrary paths (the Workspace service is confined to the active workspace, §2), and `ProcessSpec` (`types/opencode.d.ts:6348-6352`) takes `program` and `args` "passed as they are, without a shell".
 
@@ -145,7 +145,7 @@ Why `Process` and not `fs/promises`: the Rune VM exposes no Node `fs` or `path` 
 
 `checkPath` is platform-specific: on Windows it rejects the characters cmd.exe would expand, split or redirect (`" % & | ^ < >`, CR/LF, NUL); on POSIX it rejects only C0 control characters, because everything else travels as an argv entry. `checkAbsolute` then requires a drive or UNC root on Windows and a leading `/` on POSIX. Root guards are per OS too: `removeTree` refuses a drive or UNC share root on Windows and the normalized `/` on POSIX (`//`, `/./` and `/tmp/..` are all caught).
 
-`localAppData()` is the base of the workspace root (`paths.joinPath(base, "Scratch Chat")`, §3) and of the default projects parent, so both follow the OS: `%LOCALAPPDATA%` (or `%USERPROFILE%\AppData\Local`) on Windows, `$HOME/Library/Application Support` on macOS, and an absolute `$XDG_DATA_HOME` or `$HOME/.local/share` on Linux.
+`localAppData()` is the base of the workspace root (`paths.joinPath(base, "Scratch Chat")`, §3) and of the default projects parent, so both follow the OS: `%LOCALAPPDATA%` (or `%USERPROFILE%\AppData\Local`) on Windows, an absolute `$XDG_DATA_HOME` or `$HOME/.local/share` on Linux.
 
 ### 4.4 `src/sdk.js`
 
@@ -284,8 +284,8 @@ register(ctx, deps) -> void
 | `settings` | `command.settings.title` | — | 13 | always |
 
 Ids are namespaced by the host as `scratch-chat.<id>`. `commands.js` calls into `workspaces`,
-`projects`, `convert` and `ui`; it owns no logic of its own. `mod` is `Ctrl` on Windows/Linux and
-`Cmd` on macOS. No default bind is the plain `Ctrl+Alt+<letter>` form: on Windows AltGr sends that chord and a
+`projects`, `convert` and `ui`; it owns no logic of its own. `mod` is `Ctrl` on Windows/Linux.
+No default bind is the plain `Ctrl+Alt+<letter>` form: on Windows AltGr sends that chord and a
 focused editor receives it as text (`features/terminal-surface/src/input.rs:74-75`,
 `apps/desktop/src/surfaces/browser/prompts/keys.rs:69`). `mod+alt+p` is the host's DemoPause off
 Windows (`crates/opencode-ui/src/keymap/mod.rs:302`) and `mod+shift+a` is Auto-accept permissions.
@@ -455,7 +455,7 @@ keys in the same order (`test/i18n.test.js`).
 | `src/commands.js`, `src/ui.js`, `locales/*` | worker ui |
 | `test/*`, `docs/*`, `README.md`, `README.es.md`, `scripts/*` | worker docs |
 
-Install surfaces: `scripts/install.ps1` (Windows) and `scripts/install.sh` (macOS/Linux, same payload and destination guards) copy the runtime files to `<Data>/plugins/<id>`; `scripts/pack.ps1` builds the zip and ships both. `install.sh` needs LF endings, so a `.gitattributes` (none exists yet) must pin `*.sh eol=lf` when it is added.
+Install surfaces: `scripts/install.ps1` (Windows) and `scripts/install.sh` (Linux, same payload and destination guards) copy the runtime files to `<Data>/plugins/<id>`; `scripts/pack.ps1` builds the zip and ships both. `install.sh` needs LF endings, so a `.gitattributes` (none exists yet) must pin `*.sh eol=lf` when it is added.
 
 ## 2b. Live findings register (evidence)
 
@@ -559,6 +559,6 @@ left on purpose:
   and keeps Confirm disabled until the disk check passes.
 - **Root text field in settings** - Rune uses the folder picker.
 - **Shortcut-row reactivity** - the page reads the bind at render time; no separate reactive row.
-- **`.gitattributes`** - none exists in the repo yet; `scripts/install.sh` needs LF endings, so when one is added it must pin `*.sh eol=lf`. (`os` is no longer in this list: the host does filter by it - `opencode-plugin-runtime/src/boot.rs`, `runs_here` - and `plugin.toml` declares `os = ["windows", "macos", "linux"]`, contract 1.15; only Windows has been verified live, macOS and Linux still need real validation.)
+- **`.gitattributes`** - none exists in the repo yet; `scripts/install.sh` needs LF endings, so when one is added it must pin `*.sh eol=lf`. (`os` is no longer in this list: the host does filter by it - `opencode-plugin-runtime/src/boot.rs`, `runs_here` - and `plugin.toml` declares `os = ["windows", "linux"]`, contract 1.15; only Windows has been verified live and Linux still needs real validation.)
 - **npm/Vite/CI tooling, `STATUS`, `ROADMAP`** - V2-specific.
 
