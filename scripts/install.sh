@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# install.sh - installs the Scratch Chat plugin for the current user on Linux and macOS.
+# install.sh - installs the Scratch Chat plugin for the current user on Linux.
 #
 # Reads the plugin id from plugin.toml and copies what OpenCode Rune loads at runtime into
 # <Data>/plugins/<id>: plugin.toml, the root .js files (init.js, app.js and any local module),
@@ -10,8 +10,7 @@
 # anything outside <Data>/plugins/<id>. The app's database and Rune's per-plugin folder
 # <Data>/plugin-data/<id> are outside the plugin folder, and an update keeps them.
 #
-# <Data> is ${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode on Linux (and any other POSIX
-# system) and $HOME/Library/Application Support/rune-opencode on macOS. It needs no sudo:
+# <Data> is ${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode on Linux. No elevated privileges:
 # everything stays in the current user's folders.
 #
 # Usage: scripts/install.sh [--source DIR] [--data DIR] [--force] [--dry-run]
@@ -256,10 +255,7 @@ done
 
 if [ -z "$data_arg" ]; then
     [ -n "${HOME:-}" ] || die "HOME is not set; pass --data <path>."
-    case $(uname -s) in
-        Darwin) data_arg=$HOME/Library/Application\ Support/rune-opencode ;;
-        *) data_arg=${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode ;;
-    esac
+    data_arg=${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode
 fi
 data_root=$(absolute_path "$data_arg")
 

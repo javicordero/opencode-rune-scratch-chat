@@ -13,11 +13,8 @@ const { KEYBINDS } = require("./keybinds");
 function registerMenubar(ctx, deps) {
     const actions = deps.actions;
     const t = deps.t;
-    const App = ctx.GetService("App");
     const Toast = ctx.GetService("Toast");
-    // macOS has the app menu; Windows and Linux draw only File…Help in the ≡ popup
-    // (shell/menus/app_menu.rs: "the app menu is macOS's alone"), so their items go in File.
-    const menu = App.Platform === "macos" ? "app" : "file";
+    const menu = "file";
 
     // The window half provides it; null while no window is there (the app half runs first).
     function api() {

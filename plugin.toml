@@ -7,11 +7,11 @@ description = "One click to a private scratch conversation: a folder of its own 
 entry = "init.js"
 app = "app.js"
 license = "MIT"
-# Supported in code on all three desktop platforms (the file layer has a POSIX branch);
-# only Windows has been verified live, macOS and Linux still need real validation.
+# Supported in code on Linux and Windows (the file layer has a POSIX branch);
+# only Windows has been verified live and Linux still needs real validation.
 # `web` is left out on purpose (no desktop process), and an empty `os` would mean every
 # platform, web included (contract: "The platforms it runs on. Omit it for all.").
-os = ["windows", "macos", "linux"]
+os = ["windows", "linux"]
 
 [[stores]]
 name = "settings"

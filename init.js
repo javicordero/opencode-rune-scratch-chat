@@ -65,7 +65,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const App = ctx.GetService("App");
 
     // The Rune VM exposes no `process`, so paths cannot detect the host on its own.
-    // AppService.Platform is "windows" | "macos" | "linux" | "web"; paths normalises it
+    // AppService.Platform is "windows" | "linux" | "web"; paths normalises it
     // (a "web" build keeps the default rules) and fs accepts the same spelling.
     const platform = App.Platform;
     paths.configurePlatform(platform);

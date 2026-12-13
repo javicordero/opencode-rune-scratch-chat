@@ -9,7 +9,9 @@ const { test } = require("node:test");
 
 const { createConvert, errorField } = require("../src/convert.js");
 const { createSdk } = require("../src/sdk.js");
-const { joinPath, parentPath } = require("../src/paths.js");
+// This in-memory fixture uses drive letters and backslashes on every host.
+const { configurePlatform, joinPath, parentPath } = require("../src/paths.js");
+configurePlatform("windows");
 
 const ROOT = "C:\\Scratch Root";
 const FROM = joinPath(ROOT, "2026-12-08-chat");

@@ -9,7 +9,7 @@
 //   1. createFs(Process, { platform }) - init.js can pass ctx.GetService("App").Platform;
 //   2. Node's process.platform, in tests and tooling;
 //   3. one probe of the host through Process.RunAsync: cmd.exe exists only on Windows,
-//      then `uname -s` tells macOS (Darwin) from Linux.
+//      then `uname -s` confirms the POSIX branch.
 // It is resolved once per createFs instance.
 //
 // Windows: cmd.exe and robocopy, every command passed as separate arguments, never as
@@ -41,7 +41,7 @@ const UNSAFE_PATH_POSIX = /[\u0000-\u001f]/;
 // Drive (C:\ or C:/) or UNC (\\server). "C:foo" is drive-relative, not absolute.
 const ABSOLUTE_PATH_WIN = /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/;
 
-// Maps a host or Rune platform name to the branch it runs: "win32", "darwin",
+// Maps a host or Rune platform name to the branch it runs: "win32",
 // "linux" (every other POSIX system included) or "web". Null when there is none.
 function normalizePlatform(raw) {
   const value = String(raw === null || raw === undefined ? "" : raw)
@@ -49,7 +49,6 @@ function normalizePlatform(raw) {
     .toLowerCase();
   if (!value) return null;
   if (value === "win32" || value === "windows" || value === "win") return "win32";
-  if (value === "darwin" || value === "macos" || value === "mac" || value === "osx") return "darwin";
   if (value === "web") return "web";
   // linux, freebsd, openbsd, sunos, aix... all run the POSIX branch.
   return "linux";
@@ -227,7 +226,6 @@ function createFs(Process, options) {
     if (probe && probe.code === 0) return "win32";
     const uname = await exec({ program: "uname", args: ["-s"], timeout: CMD_TIMEOUT });
     const name = String((uname && uname.stdout) || "").trim().toLowerCase();
-    if (name === "darwin") return "darwin";
     if (name) return "linux";
     return "win32";
   }
@@ -281,9 +279,6 @@ function createFs(Process, options) {
       return profile ? joinFor(platform, profile, "AppData", "Local") : null;
     }
     const home = await envValue("HOME", platform);
-    if (platform === "darwin") {
-      return home ? joinFor(platform, home, "Library", "Application Support") : null;
-    }
     // The XDG spec only honors an absolute XDG_DATA_HOME; a relative one is ignored.
     const xdg = await envValue("XDG_DATA_HOME", platform);
     if (xdg && xdg.charAt(0) === "/") return xdg;

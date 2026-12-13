@@ -3,7 +3,7 @@
 // Pure path helpers: no host APIs, safe to unit test under Node.
 //
 // Every platform-dependent rule lives in createPathRules(platform), so the same helpers can be
-// exercised for win32, darwin and linux on any machine. The exports at the bottom bind the
+// exercised for win32 and linux on any machine. The exports at the bottom bind the
 // rules of the host platform, which is what callers use.
 
 const RESERVED_WORDS = (function () {
@@ -89,10 +89,6 @@ function createPathRules(platform) {
   const isWindows = platform === "win32";
   const sep = isWindows ? "\\" : "/";
 
-  // Windows compares names case-insensitively. macOS's default APFS is usually
-  // case-insensitive too (and normalises NFC), but it can be formatted case-sensitive, so
-  // outside win32 this helper compares exactly: on a default Mac disk "Foo" and "foo" may
-  // compare different, which is the safe direction (never conflates two distinct folders).
   function sameSegment(a, b) {
     return isWindows ? a.toLowerCase() === b.toLowerCase() : a === b;
   }
@@ -257,7 +253,7 @@ function createPathRules(platform) {
 // cross-platform intersection and do not depend on the host platform:
 // - "/" and "\" are separators everywhere; NUL and control characters are invalid everywhere.
 // - ":", "*", "?", "<", ">", "|", "%", trailing dots/spaces and the reserved device names
-//   (CON, PRN, COM1...) only bite on Windows, but a chat folder made on macOS/Linux can later
+//   (CON, PRN, COM1...) only bite on Windows, but a chat folder made on Linux can later
 //   be opened, copied or synced on Windows, so they are rejected everywhere on purpose.
 // Keeping this global also keeps a name valid on one platform valid on the others.
 function validateName(name) {
@@ -292,14 +288,13 @@ let hostPlatform =
   typeof process !== "undefined" && process && process.platform ? process.platform : "win32";
 let hostRules = createPathRules(hostPlatform);
 
-// Name normalisation shared by every source of platform text: Node ("win32", "darwin",
-// "linux") and the Rune App service ("windows", "macos", "linux", "web"). Returns null when
+// Name normalisation shared by every source of platform text: Node ("win32",
+// "linux") and the Rune App service ("windows", "linux", "web"). Returns null when
 // the text names no filesystem platform.
 function normalizePlatform(platform) {
   if (typeof platform !== "string") return null;
   const text = platform.trim().toLowerCase();
   if (text === "win32" || text === "windows") return "win32";
-  if (text === "darwin" || text === "macos" || text === "mac") return "darwin";
   if (text === "linux") return "linux";
   return null;
 }
@@ -310,7 +305,7 @@ function normalizePlatform(platform) {
  * use them. The helpers delegate to the current rules on every call, so references
  * destructured before the call follow the change too.
  *
- * Accepts "win32"/"windows", "darwin"/"macos"/"mac" and "linux". Returns true when the rules
+ * Accepts "win32"/"windows" and "linux". Returns true when the rules
  * changed. "web" and unknown values leave the current rules in place and return false:
  * a browser build has no filesystem platform to pick.
  */

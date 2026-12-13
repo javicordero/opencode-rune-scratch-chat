@@ -54,7 +54,7 @@ function register(ctx, deps) {
         description: t("command.project.description"),
         group: t("command.group"),
         order: 11,
-        // Ctrl+Alt+Shift+M off macOS, Cmd+Alt+Shift+M on it: free in the host's keymap (mod+alt+p
+        // Ctrl+Alt+Shift+M: free in the host's keymap (mod+alt+p
         // is DemoPause, mod+alt+b Branch, mod+alt+l Location, mod+alt+o Location select).
         bind: KEYBINDS.project,
         run: () => {
@@ -68,7 +68,7 @@ function register(ctx, deps) {
         description: t("command.convert.description"),
         group: t("command.group"),
         order: 12,
-        // Ctrl+Shift+C off macOS, Cmd+Shift+C on it: mod+alt+c arrives as typed text on Windows
+        // Ctrl+Shift+C: mod+alt+c arrives as typed text on Windows
         // (AltGr is Ctrl+Alt), and mod+shift+c is free outside the browser pane (browser.inspect).
         bind: KEYBINDS.convert,
         // Synchronous and cheap: the routed session is inside a scratch root and is not working.

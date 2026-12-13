@@ -245,7 +245,7 @@ async function main() {
     const base = tempRoot();
     try {
       // A drive root has no parent, so the fallback is the only candidate left; it is inside.
-      const driveRoot = "C:\\";
+      const driveRoot = path.parse(base).root;
       const fs = makeFs(base, { dirs: new Set([driveRoot]) });
       assert.strictEqual(await makeProjects({ root: driveRoot }, fs, []).defaultLocation(), null);
     } finally {

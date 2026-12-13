@@ -232,10 +232,10 @@ test("gitInit: a git that cannot start is git.missing", { skip: WINDOWS_ONLY }, 
 
 // ---------------------------------------------------------------------------------------
 // POSIX twins: the same filesystem contract, driven through sh instead of cmd.exe/robocopy.
-// They skip on Windows (the Windows branch runs there) and run on macOS/Linux.
+// They skip on Windows (the Windows branch runs there) and run on Linux.
 
 const IS_WINDOWS = process.platform === "win32";
-const POSIX_ONLY = IS_WINDOWS ? "the POSIX branch needs sh (macOS/Linux)" : false;
+const POSIX_ONLY = IS_WINDOWS ? "the POSIX branch needs sh (Linux)" : false;
 
 test("posix isEmpty: only an existing empty directory", { skip: POSIX_ONLY }, async () => {
   const empty = at("posix-empty-dir");
@@ -399,10 +399,6 @@ test("platform selection: metacharacters are illegal only where cmd.exe reads th
 });
 
 test("localAppData: the base follows the injected platform", async () => {
-  assert.strictEqual(
-    await createFs(envProcess({ HOME: "/Users/me" }), { platform: "macos" }).localAppData(),
-    "/Users/me/Library/Application Support"
-  );
   assert.strictEqual(
     await createFs(envProcess({ HOME: "/home/me", XDG_DATA_HOME: "/custom/data" }), { platform: "linux" }).localAppData(),
     "/custom/data"

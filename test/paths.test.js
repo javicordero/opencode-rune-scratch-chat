@@ -1,17 +1,16 @@
 "use strict";
 
 // Pure unit tests for src/paths.js: no framework, no host.
-// Platform-dependent helpers run through createPathRules(...), so the win32, darwin and
+// Platform-dependent helpers run through createPathRules(...), so the win32 and
 // linux cases all execute on any machine (this suite runs on Windows today).
 
 const assert = require("assert");
 const paths = require("../src/paths.js");
 
 const WIN_RULES = paths.createPathRules("win32");
-const MAC_RULES = paths.createPathRules("darwin");
 const POSIX_RULES = paths.createPathRules("linux");
-const RULES = { win32: WIN_RULES, darwin: MAC_RULES, linux: POSIX_RULES };
-const PLATFORMS = ["win32", "darwin", "linux"];
+const RULES = { win32: WIN_RULES, linux: POSIX_RULES };
+const PLATFORMS = ["win32", "linux"];
 
 const WIN = process.platform === "win32";
 const SEP = WIN ? "\\" : "/";
@@ -70,7 +69,7 @@ function U(path) {
   return B + B + W(path);
 }
 function same(value) {
-  return { win32: value, darwin: value, linux: value };
+  return { win32: value, linux: value };
 }
 
 // --- slugify ---------------------------------------------------------------
@@ -206,8 +205,6 @@ check("isInsideRoot: case-insensitive on win32, exact elsewhere", function () {
   assert.strictEqual(WIN_RULES.isInsideRoot("c:\\ROOT", "C:\\Root\\Sub"), true);
   assert.strictEqual(WIN_RULES.isInsideRoot("C:\\Root", "c:\\root2\\sub"), false);
   assert.strictEqual(POSIX_RULES.isInsideRoot("C:\\Root", "c:\\root\\sub"), false);
-  // macOS APFS is usually case-insensitive, but sameSegment stays exact outside win32.
-  assert.strictEqual(MAC_RULES.isInsideRoot("C:\\Root", "c:\\root\\sub"), false);
 });
 
 check("isInsideRoot: drive root and UNC share", function () {
@@ -244,7 +241,6 @@ check("samePath: separator and trailing slash insensitive", function () {
 
 check("samePath: case folds on win32 only", function () {
   assert.strictEqual(WIN_RULES.samePath("C:\\Root\\A", "c:\\root\\a"), true);
-  assert.strictEqual(MAC_RULES.samePath("C:\\Root\\A", "c:\\root\\a"), false);
   assert.strictEqual(POSIX_RULES.samePath("C:\\Root\\A", "c:\\root\\a"), false);
 });
 
@@ -286,7 +282,6 @@ check("parentPath: keeps the POSIX root on POSIX", function () {
   assert.strictEqual(POSIX_RULES.parentPath("/"), "");
   assert.strictEqual(POSIX_RULES.parentPath("//a"), "/");
   assert.strictEqual(POSIX_RULES.parentPath("//server/share/team"), "/server/share");
-  assert.strictEqual(MAC_RULES.parentPath("/Users/me/chat"), "/Users/me");
   // The same text on Windows: "/home" is relative, "//a" is a UNC pair.
   assert.strictEqual(WIN_RULES.parentPath("/home/user/chat"), "home/user");
   assert.strictEqual(WIN_RULES.parentPath("/home"), "");
@@ -312,7 +307,6 @@ check("joinPath: drive bases join with a backslash on every platform", function 
 check("joinPath: relative bases use the platform separator", function () {
   assert.strictEqual(WIN_RULES.joinPath("relative", "chat"), "relative\\chat");
   assert.strictEqual(POSIX_RULES.joinPath("relative", "chat"), "relative/chat");
-  assert.strictEqual(MAC_RULES.joinPath("relative", "chat"), "relative/chat");
   assert.strictEqual(WIN_RULES.joinPath("", "chat"), "chat");
   assert.strictEqual(POSIX_RULES.joinPath("/", "chat"), "/chat");
 });
@@ -372,7 +366,7 @@ check("validateName: reserved device names with or without extension", function 
 });
 
 check("validateName: the policy is global so a name stays usable on every platform", function () {
-  // Not platform-parameterised on purpose: a folder made on macOS/Linux can be opened on Windows.
+  // Not platform-parameterised on purpose: a folder made on Linux can be opened on Windows.
   ["CON", "con.txt", "a:b", "a*b", "name."].forEach(function (name) {
     assert.strictEqual(paths.validateName(name).ok, false, name);
   });
@@ -399,7 +393,6 @@ check("validateDirectory: POSIX absolute paths pass on posix", function () {
   expectOk(POSIX_RULES.validateDirectory("/"));
   expectOk(POSIX_RULES.validateDirectory("/unix/path"));
   expectOk(POSIX_RULES.validateDirectory("/Users/me/Scratch Chat"));
-  expectOk(MAC_RULES.validateDirectory("/Volumes/External/chat"));
 });
 
 check("validateDirectory: relative and drive-only paths fail everywhere", function () {
@@ -590,25 +583,22 @@ check("edge: joinPath with empty pieces and drive roots", function () {
 
 check("matrix: separator per platform", function () {
   assert.strictEqual(WIN_RULES.separator, "\\");
-  assert.strictEqual(MAC_RULES.separator, "/");
   assert.strictEqual(POSIX_RULES.separator, "/");
 });
 
 check("matrix: sameSegment folds case on win32 only", function () {
   assert.strictEqual(WIN_RULES.sameSegment("Foo", "foo"), true);
-  // APFS is usually case-insensitive, but Rune keeps exact matching outside win32.
-  assert.strictEqual(MAC_RULES.sameSegment("Foo", "foo"), false);
   assert.strictEqual(POSIX_RULES.sameSegment("Foo", "foo"), false);
 });
 
 const DIRECTORY_CASES = [
-  { path: W("C:/Users/me"), ok: { win32: true, darwin: false, linux: false } },
-  { path: "C:/Users/me", ok: { win32: true, darwin: false, linux: false } },
-  { path: U("server/share/dir"), ok: { win32: true, darwin: false, linux: false } },
+  { path: W("C:/Users/me"), ok: { win32: true, linux: false } },
+  { path: "C:/Users/me", ok: { win32: true, linux: false } },
+  { path: U("server/share/dir"), ok: { win32: true, linux: false } },
   { path: "//server/share", ok: same(true) },
-  { path: "/unix/path", ok: { win32: false, darwin: true, linux: true } },
-  { path: "/", ok: { win32: false, darwin: true, linux: true } },
-  { path: "/home/me/Scratch Chat", ok: { win32: false, darwin: true, linux: true } },
+  { path: "/unix/path", ok: { win32: false, linux: true } },
+  { path: "/", ok: { win32: false, linux: true } },
+  { path: "/home/me/Scratch Chat", ok: { win32: false, linux: true } },
   { path: W("relative/path"), ok: same(false) },
   { path: "relative/path", ok: same(false) },
   { path: "C:", ok: same(false) },
@@ -646,11 +636,11 @@ const PARENT_CASES = [
   { path: "C:", parent: same("") },
   { path: U("server/share"), parent: same("") },
   { path: U("server/share/team"), parent: same(U("server/share")) },
-  { path: "/home/user/chat", parent: { win32: "home/user", darwin: "/home/user", linux: "/home/user" } },
-  { path: "/home", parent: { win32: "", darwin: "/", linux: "/" } },
+  { path: "/home/user/chat", parent: { win32: "home/user", linux: "/home/user" } },
+  { path: "/home", parent: { win32: "", linux: "/" } },
   { path: "/", parent: same("") },
-  { path: "//a", parent: { win32: "", darwin: "/", linux: "/" } },
-  { path: "//server/share/team", parent: { win32: "//server/share", darwin: "/server/share", linux: "/server/share" } },
+  { path: "//a", parent: { win32: "", linux: "/" } },
+  { path: "//server/share/team", parent: { win32: "//server/share", linux: "/server/share" } },
   { path: "relative/path", parent: same("relative") },
   { path: "", parent: same("") },
   { path: null, parent: same("") },
@@ -669,15 +659,15 @@ const INSIDE_CASES = [
   { root: W("C:/Root"), path: W("C:/Root2/a"), inside: same(false) },
   { root: W("C:/Root"), path: W("C:/Root/a/../b"), inside: same(true) },
   { root: W("C:/Root"), path: W("C:/Root/../Other"), inside: same(false) },
-  { root: W("C:/Root"), path: W("C:/Root/../../../Root/x"), inside: { win32: true, darwin: false, linux: false } },
-  { root: "/", path: "/etc", inside: { win32: false, darwin: true, linux: true } },
+  { root: W("C:/Root"), path: W("C:/Root/../../../Root/x"), inside: { win32: true, linux: false } },
+  { root: "/", path: "/etc", inside: { win32: false, linux: true } },
   { root: "/", path: "/", inside: same(false) },
   { root: "/", path: "/..", inside: same(false) },
   { root: "/", path: "etc", inside: same(false) },
-  { root: "/", path: "//etc", inside: { win32: false, darwin: true, linux: true } },
+  { root: "/", path: "//etc", inside: { win32: false, linux: true } },
   { root: "/home", path: "/home/user", inside: same(true) },
-  { root: U("server/share"), path: U("server/share/../other"), inside: { win32: true, darwin: false, linux: false } },
-  { root: "//server/share", path: "//server/share/../x", inside: { win32: true, darwin: false, linux: false } },
+  { root: U("server/share"), path: U("server/share/../other"), inside: { win32: true, linux: false } },
+  { root: "//server/share", path: "//server/share/../x", inside: { win32: true, linux: false } },
   { root: U("server/share"), path: U("server/share/dir"), inside: same(true) },
 ];
 
@@ -692,15 +682,13 @@ perPlatform("matrix: isInsideRoot", function (rules, platform) {
   }
 });
 
-// V2 folds case (and NFC-normalises) on darwin because APFS usually does; Rune keeps exact
-// matching outside win32, so darwin here matches linux. Documented in src/paths.js.
 const FOLD_CASES = [
-  { root: W("C:/Root"), path: W("c:/root/sub"), inside: { win32: true, darwin: false, linux: false } },
-  { root: "/Users/Me", path: "/users/me/x", inside: { win32: true, darwin: false, linux: false } },
+  { root: W("C:/Root"), path: W("c:/root/sub"), inside: { win32: true, linux: false } },
+  { root: "/Users/Me", path: "/users/me/x", inside: { win32: true, linux: false } },
   {
     root: "/Users/Caf" + String.fromCharCode(0xe9),
     path: "/Users/Cafe" + String.fromCharCode(0x301) + "/x",
-    inside: { win32: false, darwin: false, linux: false },
+    inside: { win32: false, linux: false },
   },
 ];
 
@@ -716,12 +704,12 @@ perPlatform("matrix: isInsideRoot case folding", function (rules, platform) {
 });
 
 const SAME_CASES = [
-  { a: W("C:/Root/A"), b: W("c:/root/a"), same: { win32: true, darwin: false, linux: false } },
+  { a: W("C:/Root/A"), b: W("c:/root/a"), same: { win32: true, linux: false } },
   { a: W("C:/Root/a"), b: "C:/Root/a", same: same(true) },
   {
     a: "/Users/Caf" + String.fromCharCode(0xe9),
     b: "/users/cafe" + String.fromCharCode(0x301),
-    same: { win32: false, darwin: false, linux: false },
+    same: { win32: false, linux: false },
   },
   { a: U("server/share/sub"), b: "//server/share/sub", same: same(true) },
 ];
@@ -741,11 +729,11 @@ const JOIN_CASES = [
   {
     dir: "//server/share",
     name: "chat",
-    joined: { win32: "//server/share" + B + "chat", darwin: "//server/share/chat", linux: "//server/share/chat" },
+    joined: { win32: "//server/share" + B + "chat", linux: "//server/share/chat" },
   },
   { dir: "/home/user", name: "chat", joined: same("/home/user/chat") },
   { dir: "/", name: "chat", joined: same("/chat") },
-  { dir: "relative", name: "chat", joined: { win32: W("relative/chat"), darwin: "relative/chat", linux: "relative/chat" } },
+  { dir: "relative", name: "chat", joined: { win32: W("relative/chat"), linux: "relative/chat" } },
   { dir: "", name: "chat", joined: same("chat") },
   { dir: W("C:/Root") + B, name: B + "chat", joined: same(W("C:/Root/chat")) },
   { dir: W("C:/Root"), name: "", joined: same(W("C:/Root")) },
@@ -872,8 +860,8 @@ check("configurePlatform: switches the exports to POSIX rules", function () {
 
 check("configurePlatform: host spellings map to path platforms", function () {
   try {
-    assert.strictEqual(paths.configurePlatform("macos"), true);
-    assert.strictEqual(paths.currentPlatform(), "darwin");
+    assert.strictEqual(paths.configurePlatform("linux"), true);
+    assert.strictEqual(paths.currentPlatform(), "linux");
     assert.strictEqual(paths.parentPath("/Users/me/chat"), "/Users/me");
     assert.strictEqual(paths.configurePlatform("windows"), true);
     assert.strictEqual(paths.currentPlatform(), "win32");
@@ -901,7 +889,7 @@ check("configurePlatform: web and unknown names leave the rules unchanged", func
 check("configurePlatform: destructured helpers follow the change", function () {
   const { joinPath, parentPath } = paths;
   try {
-    paths.configurePlatform("darwin");
+    paths.configurePlatform("linux");
     assert.strictEqual(joinPath("relative", "chat"), "relative/chat");
     assert.strictEqual(parentPath("/Users/me"), "/Users");
   } finally {
